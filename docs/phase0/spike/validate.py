@@ -1,8 +1,12 @@
-import sys
+import sys, glob, os
 from lxml import etree
 spec = sys.argv[1]
-for xsd in ("local_btlx_2_0_0.xsd", "local_btlx_2_1_0.xsd", "local_btlx_2_2_0.xsd", "local_btlx_2_3_0.xsd"):
-    schema = etree.XMLSchema(etree.parse(f"{spec}/{xsd}", etree.XMLParser(no_network=True, resolve_entities=False, load_dtd=False)))
+xsds = sorted(glob.glob(f"{spec}/local_btlx_*.xsd"))
+if not xsds:
+    sys.exit(f"no local_btlx_*.xsd in {spec}: run vendor/btlx/fetch.sh")
+for path in xsds:
+    xsd = os.path.basename(path)
+    schema = etree.XMLSchema(etree.parse(path, etree.XMLParser(no_network=True, resolve_entities=False, load_dtd=False)))
     for f in sys.argv[2:]:
         doc = etree.parse(f, etree.XMLParser(no_network=True, resolve_entities=False))
         ok = schema.validate(doc)
