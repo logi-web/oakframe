@@ -38,14 +38,17 @@ FRAMES = {
 
 
 def document():
-    """Model B as a frame document: the same members and joint as build(), for the drawing tools."""
+    """Model B as a wireframe: corner N1 on the plates' axis, the post up to it from its foot, the plates out from it.
+    Same timbers and joint as build(); the post's centreline runs to N1 and the joint sets its length (the BTLx is
+    identical, checked by test_model_b_document_exports_the_golden_file)."""
     from oakframe.datum.frame2d import Frame2D
     from oakframe.members.member import JointRef
     from oakframe.persistence.document import Document
 
     doc = Document(frames=[Frame2D(n, tuple(f["origin"]), tuple(f["xaxis"]), tuple(f["yaxis"])) for n, f in FRAMES.items()])
-    p1 = doc.add_member((0, 0, 0), (0, 0, POST_TOP), 200, 200)
-    b1 = doc.add_member((0, 0, PLATE_Z), (PLATE_LEN, 0, PLATE_Z), 200, 200)
-    b2 = doc.add_member((0, 0, PLATE_Z), (0, PLATE_LEN, PLATE_Z), 200, 200)
+    corner = {"node": doc.add_node((0, 0, PLATE_Z))}  # N1, as in the user's sketch
+    p1 = doc.add_edge({"point": (0, 0, 0)}, corner, "post")
+    b1 = doc.add_edge(corner, {"point": (PLATE_LEN, 0, PLATE_Z)}, "beam")
+    b2 = doc.add_edge(corner, {"point": (0, PLATE_LEN, PLATE_Z)}, "beam")
     doc.joints.append(JointRef("CornerTenonThroughLap", (p1.id, b1.id, b2.id), {"top_plate": "b"}))  # FIXTURE ONLY
     return doc

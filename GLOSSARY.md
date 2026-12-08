@@ -35,6 +35,9 @@ Status: **V** = verified against the installed source or the spec PDF (citation 
 | Reserve (wood no joint may take; e.g. relish) | — | — | `reserve` | Our concept. Checked by the rule resolver. |
 | Relish (wood beyond a mortise toward the member's end) | — | — | `relish` (a kind of `reserve`) | Our concept. |
 | Role: post, plate, tie, brace, girt, sill, rafter | — | `main_beam` / `cross_beam` are per-joint roles only | `role` (`POST`, `PLATE`, `TIE`, `BRACE`, …) | Precedence for node-box orientation: post > plate > tie > brace. |
+| Node (N1, N2, …): a point where centrelines meet or end | — | — | `Node` (free point, or `on` a timber at a `distance` from an `origin` end node) | Our concept (C83). |
+| Edge: a timber's centreline between two nodes; type post / beam / brace | `Part` once resolved | `Beam.from_centerline` | `Edge` (document) → `Member` (resolved) → `Beam` | Names P#, B#, Br# follow the type. |
+| Brace set-out: drop, run, angle from the corner | — | — | `Document.brace` / `set_brace`, `lock` | Our concept (C84). |
 
 ## Joints and processings
 

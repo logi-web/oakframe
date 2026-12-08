@@ -1,18 +1,14 @@
 import * as THREE from "three";
-import { addMember, changeMember, deleteMember, fetchScene, type Scene } from "./api/scene";
+import { addEdge, changeEdge, deleteEdge, fetchScene, moveNode, setBrace, type Lock, type Member, type Scene, type TimberType } from "./api/scene";
 import { Editor, type Tool } from "./modes/frame/editor";
 import { View } from "./scene/view";
-
-// Sections a carpenter picks from: depth in the wall x thickness, mm (C81: compas height = depth, width = thickness).
-// shortcut: a fixed list until stock comes from the library
-const SECTIONS: [number, number][] = [[200, 200], [200, 150], [150, 150], [150, 100], [100, 100]];
 
 const nav = document.getElementById("views")!;
 const tools = document.getElementById("tools")!;
 const status = document.getElementById("status")!;
+const panel = document.getElementById("panel")!;
 const view = new View(document.body);
-let current: Scene = { members: [], frames: [], export_error: null };
-let section: [number, number] = SECTIONS[0];
+let current: Scene = { members: [], nodes: [], frames: [], export_error: null };
 
 function el(parent: HTMLElement, label: string, onclick: () => void, title = "") {
   const b = document.createElement("button");
@@ -38,6 +34,7 @@ function problems(s: Scene): string {
 function show(s: Scene) {
   current = s;
   view.setMembers(s.members);
+  view.setWire(s.members, s.nodes);
   editor.refresh();
   say("");
 }
@@ -51,23 +48,79 @@ async function attempt(work: () => Promise<Scene>) {
     show(await work());
   } catch (e) {
     say(`Not done: ${(e as Error).message}`);
+    editor.refresh(); // put the typed boxes back to what the frame really is
   }
+}
+
+// ---- the selection panel: only a selected timber shows its type, size and set-out ----
+
+/** A typed number box; `commit` runs on Enter or leaving the box, only if the value changed. */
+function numberBox(parent: HTMLElement, value: number, name: string, commit: (v: number) => void) {
+  const i = document.createElement("input");
+  i.type = "number";
+  i.value = String(Math.round(value * 10) / 10);
+  i.setAttribute("aria-label", name);
+  i.onchange = () => { const v = i.valueAsNumber; if (Number.isFinite(v) && v !== value) commit(v); };
+  i.onkeydown = (e) => { if (e.key === "Enter") i.blur(); };
+  parent.appendChild(i);
+  return i;
+}
+
+function row(text = "") {
+  const r = document.createElement("div");
+  r.className = "row";
+  if (text) r.append(text);
+  panel.appendChild(r);
+  return r;
+}
+
+function fillPanel(m: Member | undefined) {
+  panel.replaceChildren();
+  panel.hidden = !m;
+  if (!m) return;
+  const h = document.createElement("h2");
+  h.textContent = `${m.name} · oak`;
+  panel.appendChild(h);
+  const types = row();
+  const typeButtons = (["post", "beam", "brace"] as TimberType[]).map((t) =>
+    el(types, t, () => attempt(() => changeEdge(m.id, { type: t })), `Make this timber a ${t}`));
+  press(typeButtons, typeButtons[["post", "beam", "brace"].indexOf(m.type)]);
+  const size = row();
+  numberBox(size, m.depth, "depth, mm", (v) => attempt(() => changeEdge(m.id, { depth: v })));
+  size.append(" × ");
+  numberBox(size, m.thickness, "thickness, mm", (v) => attempt(() => changeEdge(m.id, { thickness: v })));
+  size.append(" mm");
+  row(`depth × thickness, ${Math.round(m.length)} mm long c–c`).className = "note";
+  if (m.brace) {
+    const b = m.brace;
+    const fields: [Lock, string, number, string][] = [
+      ["drop", "drop", b.drop, "mm down the post from the corner"],
+      ["run", "run", b.run, "mm along the beam from the corner"],
+      ["angle", "angle", b.angle, "° from the beam"],
+    ];
+    for (const [key, text, value, unit] of fields) {
+      const r = row();
+      r.append(Object.assign(document.createElement("span"), { textContent: text, className: "key" }));
+      numberBox(r, value, `${text}, ${unit}`, (v) => attempt(() => setBrace(m.id, { [key]: v })));
+      const lock = el(r, b.lock === key ? "🔒" : "🔓", () => attempt(() => setBrace(m.id, { lock: key })),
+        `Hold the ${text} when another value is typed`);
+      lock.className = "lock";
+      lock.setAttribute("aria-pressed", String(b.lock === key));
+      lock.setAttribute("aria-label", `lock ${text}`);
+    }
+    row(`Type one value: the locked one stays, the other follows.`).className = "note";
+  }
+  el(row(), "Delete", () => { editor.select(null); attempt(() => deleteEdge(m.id)); }, "Delete this timber (or press Delete)");
 }
 
 const editor = new Editor({
   view,
   scene: () => current,
-  add: (start, end) => attempt(() => addMember({ start, end, width: section[1], height: section[0] })),
-  change: (id, c) => attempt(() => changeMember(id, c)),
-  remove: (id) => attempt(() => deleteMember(id)),
+  add: (a, b) => attempt(() => addEdge(a, b)),
+  move: (id, p) => attempt(() => moveNode(id, p)),
+  remove: (id) => attempt(() => deleteEdge(id)),
   say,
-  selected: (id) => {
-    const m = current.members.find((x) => x.id === id);
-    if (m) section = [m.height, m.width];
-    press(sectionButtons, sectionButtons.find((b) => b.dataset.size === section.join("x")) ?? null);
-    deleteButton.disabled = !m;
-    if (m) say(`${m.name}: ${m.height} × ${m.width}, ${Math.round(Math.hypot(...m.end.map((c, i) => c - m.start[i])))} mm long.`);
-  },
+  selected: (id) => fillPanel(current.members.find((x) => x.id === id)),
 });
 
 function setTool(t: Tool, b: HTMLElement) {
@@ -75,29 +128,10 @@ function setTool(t: Tool, b: HTMLElement) {
   editor.setTool(t);
 }
 const toolButtons = [
-  el(tools, "Select", () => setTool("select", toolButtons[0]), "Click a timber; drag its ends in a wall view"),
-  el(tools, "Draw timber", () => setTool("draw", toolButtons[1]), "In a wall view: click the start, then the end"),
+  el(tools, "Select", () => setTool("select", toolButtons[0]), "Click a timber; drag nodes in a wall view"),
+  el(tools, "Draw timber", () => setTool("draw", toolButtons[1]), "In a wall view: click the start, then the end; nodes and timbers snap"),
 ];
 press(toolButtons, toolButtons[0]);
-const sectionButtons = SECTIONS.map(([depth, thick]) => {
-  const b = el(tools, `${depth} × ${thick}`, () => {
-    section = [depth, thick];
-    press(sectionButtons, b);
-    if (editor.selection) attempt(() => changeMember(editor.selection!, { width: thick, height: depth }));
-  }, "Section, depth in the wall × thickness, mm: sets the selected timber and the next one drawn");
-  b.dataset.size = `${depth}x${thick}`;
-  return b;
-});
-sectionButtons[0].style.marginLeft = "18px";
-press(sectionButtons, sectionButtons[0]);
-const deleteButton = el(tools, "Delete", () => {
-  const id = editor.selection;
-  if (!id) return;
-  editor.select(null);
-  attempt(() => deleteMember(id));
-}, "Delete the selected timber (or press Delete)");
-deleteButton.style.marginLeft = "18px";
-deleteButton.disabled = true;
 
 function viewButton(label: string, open: () => void) {
   const b = el(nav, label, () => {

@@ -1,33 +1,38 @@
 import * as THREE from "three";
-import type { Member, MemberChange, Scene, Vec3 } from "../../api/scene";
+import type { End, Member, Node, Scene, Vec3 } from "../../api/scene";
+import { label } from "../../scene/label";
 import type { View } from "../../scene/view";
 
 const GRID = 50;      // mm: drawn points land on the framing-floor grid ...
-const SNAP_PX = 12;   // ... unless a timber end is this close on screen
+const SNAP_PX = 12;   // ... unless a node or a timber's centreline is this close on screen
 const CLICK_PX = 4;   // a press that moves less than this is a click, not a pan
 const INK = 0x1d3f8f;
+const DIM = "#9a3412";
 
 export type Tool = "select" | "draw";
 
 export interface EditorHost {
   view: View;
   scene(): Scene;
-  add(start: Vec3, end: Vec3): Promise<void>;
-  change(id: string, c: MemberChange): Promise<void>;
+  add(a: End, b: End): Promise<void>;
+  move(node: string, point: Vec3): Promise<void>;
   remove(id: string): Promise<void>;
   say(text: string): void;
   selected(id: string | null): void;
 }
 
+/** Where a click landed: the end it gives a new timber, the point, and what it snapped to, in words. */
+interface Snap { end: End; p: THREE.Vector3; to: string }
+
 const v3 = (p: Vec3) => new THREE.Vector3(...p);
 const mm = (p: THREE.Vector3): Vec3 => [Math.round(p.x * 10) / 10, Math.round(p.y * 10) / 10, Math.round(p.z * 10) / 10];
 
-/** Draw and edit timbers in the wall elevation; select and delete anywhere. */
+/** Draw timbers between nodes in a wall elevation, drag nodes, select and delete anywhere. */
 export class Editor {
   tool: Tool = "select";
   selection: string | null = null;
-  private start: THREE.Vector3 | null = null;   // first click of a timber being drawn
-  private drag: { id: string; end: "start" | "end" } | null = null;
+  private start: Snap | null = null;   // first click of a timber being drawn
+  private drag: string | null = null;  // node being dragged
   private down: { x: number; y: number } | null = null;
 
   constructor(private host: EditorHost) {
@@ -41,14 +46,14 @@ export class Editor {
   setTool(t: Tool) {
     this.tool = t;
     this.cancel();
-    if (t === "draw") this.host.say(this.host.view.frame ? "Click where the timber starts." : "Open a wall to draw in it.");
+    if (t === "draw") this.host.say(this.host.view.frame ? "Click a node, a timber or the grid where the timber starts." : "Open a wall to draw in it.");
   }
 
   select(id: string | null) {
     this.selection = id;
     this.host.view.select(id);
     this.host.selected(id);
-    this.showHandles();
+    this.showSelection();
   }
 
   /** Call after the scene changes or the view switches. */
@@ -61,11 +66,15 @@ export class Editor {
     this.start = null;
     this.drag = null;
     this.host.view.controls.enabled = true;
-    this.showHandles();
+    this.showSelection();
   }
 
   private member(id: string): Member | undefined {
     return this.host.scene().members.find((m) => m.id === id);
+  }
+
+  private node(id: string): Node | undefined {
+    return this.host.scene().nodes.find((n) => n.id === id);
   }
 
   /** True when a world point lies on the wall being viewed (within 1 mm). */
@@ -76,55 +85,64 @@ export class Editor {
     return Math.abs(p.clone().sub(v3(f.origin)).dot(n)) < 1;
   }
 
-  /** The pointer on the wall's plane, snapped to a timber end on that plane or else to the grid. */
-  private snapped(e: PointerEvent): { p: THREE.Vector3; to: string } | null {
+  /** The node on this wall nearest the pointer on screen, if one is within reach. */
+  private nodeAt(e: PointerEvent, skip: string | null = null): Node | null {
+    const mouse = new THREE.Vector2(e.clientX, e.clientY);
+    let best: Node | null = null, bestD = SNAP_PX;
+    for (const n of this.host.scene().nodes) {
+      if (n.id === skip || !this.onPlane(v3(n.point))) continue;
+      const d = this.host.view.toScreen(v3(n.point)).distanceTo(mouse);
+      if (d < bestD) { best = n; bestD = d; }
+    }
+    return best;
+  }
+
+  /** The pointer on the wall, snapped to a node, else onto a timber's centreline, else to the grid. */
+  private snapped(e: PointerEvent): Snap | null {
     const view = this.host.view, f = view.frame, raw = view.planePoint(e);
     if (!f || !raw) return null;
+    const n = this.nodeAt(e, this.drag);
+    if (n) return { end: { node: n.id }, p: v3(n.point), to: n.name };
     const mouse = new THREE.Vector2(e.clientX, e.clientY);
-    let best: { p: THREE.Vector3; d: number; to: string } | null = null;
     for (const m of this.host.scene().members) {
-      if (this.drag && m.id === this.drag.id) continue; // don't snap an end onto itself
-      for (const q of [v3(m.start), v3(m.end)]) {
-        if (!this.onPlane(q)) continue;
-        const d = view.toScreen(q).distanceTo(mouse);
-        if (d < SNAP_PX && (!best || d < best.d)) best = { p: q, d, to: `end of ${m.name}` };
-      }
+      const a = v3(m.start), b = v3(m.end);
+      if (!this.onPlane(a) || !this.onPlane(b)) continue;
+      // the grid point along the centreline nearest the pointer, measured from the timber's start
+      const dir = b.clone().sub(a).normalize();
+      const along = Math.round(raw.clone().sub(a).dot(dir) / GRID) * GRID;
+      if (along <= 0 || along >= m.length) continue;
+      const q = a.clone().addScaledVector(dir, along);
+      const onLine = new THREE.Line3(a, b).closestPointToPoint(raw, true, new THREE.Vector3());
+      if (view.toScreen(onLine).distanceTo(mouse) < SNAP_PX) return { end: { on: m.id, point: mm(q) }, p: q, to: `${m.name}, ${along} mm along` };
     }
-    if (best) return best;
     const o = v3(f.origin), x = v3(f.xaxis).normalize(), y = v3(f.yaxis).normalize();
     const rel = raw.clone().sub(o);
     const u = Math.round(rel.dot(x) / GRID) * GRID, v = Math.round(rel.dot(y) / GRID) * GRID;
-    return { p: o.addScaledVector(x, u).addScaledVector(y, v), to: "grid" };
+    const p = o.addScaledVector(x, u).addScaledVector(y, v);
+    return { end: { point: mm(p) }, p, to: "grid" };
   }
 
   private onDown(e: PointerEvent) {
     if (e.button !== 0) return;
     this.down = { x: e.clientX, y: e.clientY };
-    const m = this.selection ? this.member(this.selection) : undefined;
-    if (this.tool !== "select" || !m || !this.host.view.frame || !this.onPlane(v3(m.start)) || !this.onPlane(v3(m.end))) return;
-    const mouse = new THREE.Vector2(e.clientX, e.clientY);
-    for (const end of ["start", "end"] as const) {
-      if (this.host.view.toScreen(v3(m[end])).distanceTo(mouse) < SNAP_PX) {
-        this.drag = { id: m.id, end };
-        this.host.view.controls.enabled = false; // the press moves the end, not the view
-        this.host.view.renderer.domElement.setPointerCapture(e.pointerId); // released off the canvas still ends it
-        return;
-      }
-    }
+    if (this.tool !== "select" || !this.host.view.frame) return;
+    const n = this.nodeAt(e);
+    if (!n) return;
+    this.drag = n.id;
+    this.host.view.controls.enabled = false; // the press moves the node, not the view
+    this.host.view.renderer.domElement.setPointerCapture(e.pointerId); // released off the canvas still ends it
   }
 
   private onMove(e: PointerEvent) {
     if (this.drag) {
-      const s = this.snapped(e), m = this.member(this.drag.id);
-      if (!s || !m) return;
-      const other = v3(this.drag.end === "start" ? m.end : m.start);
-      this.preview(other, s.p, s.to);
+      const s = this.snapped(e), n = this.node(this.drag);
+      if (s && n) this.preview(v3(n.point), s.p, `Moving ${n.name}: ${Math.round(v3(n.point).distanceTo(s.p))} mm`);
     } else if (this.tool === "draw" && this.start) {
       const s = this.snapped(e);
-      if (s) this.preview(this.start, s.p, s.to);
+      if (s) this.preview(this.start.p, s.p, `${Math.round(this.start.p.distanceTo(s.p))} mm, to ${s.to}. Click to place, Esc to stop.`);
     } else if (this.tool === "draw" && this.host.view.frame) {
       const s = this.snapped(e);
-      if (s) this.mark(s.p);
+      if (s) { this.host.view.clearMarks(); this.mark(s.p); }
     }
   }
 
@@ -133,63 +151,93 @@ export class Editor {
     const click = this.down && Math.hypot(e.clientX - this.down.x, e.clientY - this.down.y) < CLICK_PX;
     this.down = null;
     if (this.drag) {
-      const { id, end } = this.drag, s = this.snapped(e);
+      const id = this.drag, s = this.snapped(e);
       this.cancel();
       if (!click) {
-        if (s) await this.host.change(id, { [end]: mm(s.p) });
+        if (s) await this.host.move(id, mm(s.p));
         return;
       }
-      // a click on a handle selects whatever is there, e.g. the next timber whose end sits on it
+      // a click on a node selects the timber under it
     }
     if (!click) return; // that was a pan or an orbit
     if (this.tool === "select") return this.select(this.host.view.pick(e));
     const s = this.snapped(e);
     if (!s) return this.host.say("Open a wall to draw in it.");
     if (!this.start) {
-      this.start = s.p;
-      this.host.say(`Started at the ${s.to}. Click where it ends. Esc to stop.`);
+      this.start = s;
+      this.host.say(`Started at ${s.to}. Click where it ends. Esc to stop.`);
       return;
     }
-    const start = this.start;
+    const a = this.start.end;
     this.start = null;
-    this.showHandles();
-    await this.host.add(mm(start), mm(s.p));
+    this.showSelection();
+    await this.host.add(a, s.end);
   }
 
   private onKey(e: KeyboardEvent) {
+    if (e.target instanceof HTMLInputElement) return;
     if (e.key === "Escape") { this.cancel(); this.host.say(""); }
-    if ((e.key === "Delete" || e.key === "Backspace") && this.selection && !(e.target instanceof HTMLInputElement)) {
+    if ((e.key === "Delete" || e.key === "Backspace") && this.selection) {
       const id = this.selection;
       this.select(null);
       this.host.remove(id);
     }
   }
 
-  private preview(a: THREE.Vector3, b: THREE.Vector3, to: string) {
-    const marks = this.host.view.marks;
-    marks.clear();
+  private preview(a: THREE.Vector3, b: THREE.Vector3, text: string) {
+    this.host.view.clearMarks();
     const line = new THREE.Line(new THREE.BufferGeometry().setFromPoints([a, b]),
       new THREE.LineDashedMaterial({ color: INK, dashSize: 60, gapSize: 40, depthTest: false, transparent: true }));
     line.computeLineDistances();
-    marks.add(withOrder(line));
-    this.mark(b, false);
-    this.host.say(`${Math.round(a.distanceTo(b))} mm, snapped to the ${to}. Click to place, Esc to stop.`);
+    this.host.view.marks.add(withOrder(line));
+    this.mark(b);
+    this.host.say(text);
   }
 
-  private mark(p: THREE.Vector3, clear = true) {
-    if (clear) this.host.view.marks.clear();
-    this.host.view.marks.add(points([p], 0xffffff, 9), points([p], INK, 7));
+  private mark(p: THREE.Vector3) {
+    this.host.view.marks.add(points([p], 0xffffff, 11), points([p], INK, 8));
   }
 
-  /** Square handles on the ends of the selected timber, when it lies in the wall being viewed. */
-  private showHandles() {
-    const marks = this.host.view.marks;
-    marks.clear();
+  /** The selected timber's length, its end nodes as handles, and for a brace its set-out: drop, run and angle. */
+  private showSelection() {
+    const view = this.host.view;
+    view.clearMarks();
     const m = this.selection ? this.member(this.selection) : undefined;
-    if (!m || !this.onPlane(v3(m.start)) || !this.onPlane(v3(m.end))) return;
-    marks.add(points([v3(m.start), v3(m.end)], INK, 14), points([v3(m.start), v3(m.end)], 0xffffff, 8));
+    if (!m) return;
+    const a = v3(m.start), b = v3(m.end);
+    view.marks.add(label(`${Math.round(m.length)}`, a.clone().lerp(b, 0.5), "#1d3f8f", 13));
+    if (this.onPlane(a) && this.onPlane(b)) view.marks.add(points([a, b], INK, 14), points([a, b], 0xffffff, 8));
+    const so = m.brace && this.setout(m);
+    if (!so) return;
+    // label anchors (sprite centre): drop left of the post, run above the beam, angle under the beam beside the run node,
+    // so none sits on the brace's own length label or a node name
+    const dims = [[so.drop, `drop ${round(m.brace!.drop)}`, [1.15, 0.5]], [so.run, `run ${round(m.brace!.run)}`, [0.5, -0.5]]] as const;
+    for (const [n, text, centre] of dims) {
+      view.marks.add(withOrder(new THREE.Line(new THREE.BufferGeometry().setFromPoints([so.corner, n]),
+        new THREE.LineBasicMaterial({ color: 0x9a3412, depthTest: false, transparent: true }))));
+      const tag = label(text, so.corner.clone().lerp(n, 0.5), DIM, 13);
+      tag.center.set(centre[0], centre[1]);
+      view.marks.add(tag);
+    }
+    const tag = label(`${round(m.brace!.angle)}°`, so.run, DIM, 13);
+    tag.center.set(-0.25, 1.6);
+    view.marks.add(tag);
+  }
+
+  /** A brace's corner, drop node and run node in the world, by the backend's rule (`Document.setout`): both nodes are
+   * measured from the same corner, and the drop node is the one in the steeper direction from it. */
+  private setout(m: Member): { corner: THREE.Vector3; drop: THREE.Vector3; run: THREE.Vector3 } | null {
+    const na = this.node(m.a), nb = this.node(m.b);
+    const corner = na?.origin && na.origin === nb?.origin ? this.node(na.origin) : undefined;
+    if (!na || !nb || !corner) return null;
+    const c = v3(corner.point), pa = v3(na.point), pb = v3(nb.point);
+    const steep = (p: THREE.Vector3) => Math.abs(p.clone().sub(c).normalize().z);
+    const [drop, run] = steep(pa) >= steep(pb) ? [pa, pb] : [pb, pa];
+    return { corner: c, drop, run };
   }
 }
+
+const round = (x: number) => Math.round(x * 10) / 10;
 
 function points(ps: THREE.Vector3[], color: number, size: number): THREE.Points {
   return withOrder(new THREE.Points(new THREE.BufferGeometry().setFromPoints(ps),

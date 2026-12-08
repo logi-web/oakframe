@@ -11,12 +11,21 @@
       #views button, #tools button { font: inherit; padding: 8px 14px; border: 1px solid #8a7a5c; border-radius: 4px; background: #fffdf8; cursor: pointer; }
       button[aria-pressed="true"] { background: #5b4a2e !important; color: #fff; }
       button:disabled { opacity: 0.45; cursor: default; }
+      #panel { position: absolute; top: 12px; right: 12px; width: 270px; padding: 12px 14px; background: #fffdf8ee; border: 1px solid #8a7a5c; border-radius: 6px; color: #3b3020; }
+      #panel h2 { font-size: 16px; margin: 0 0 10px; }
+      #panel .row { display: flex; align-items: center; gap: 6px; margin: 8px 0; }
+      #panel .note { font-size: 13px; color: #7a6a4c; margin-top: 2px; }
+      #panel .key { width: 48px; }
+      #panel input { width: 72px; font: inherit; padding: 5px 6px; border: 1px solid #8a7a5c; border-radius: 4px; }
+      #panel button { font: inherit; padding: 5px 10px; border: 1px solid #8a7a5c; border-radius: 4px; background: #fffdf8; cursor: pointer; }
+      #panel .lock { padding: 3px 7px; }
       #status { position: absolute; bottom: 12px; left: 12px; right: 12px; color: #5b4a2e; }
     </style>
   </head>
   <body>
     <nav id="views" aria-label="Views"></nav>
     <div id="tools" role="toolbar" aria-label="Drawing tools"></div>
+    <aside id="panel" aria-label="Selected timber" hidden></aside>
     <div id="status" role="status"></div>
     <script type="module" src="/src/main.ts"></script>
   </body>

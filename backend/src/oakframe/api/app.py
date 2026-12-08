@@ -5,7 +5,7 @@ import os
 import threading
 from dataclasses import asdict
 from types import SimpleNamespace
-from typing import Annotated, Optional
+from typing import Annotated, Literal, Optional
 
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel, Field, model_validator
@@ -20,31 +20,47 @@ from oakframe.persistence.document import Document
 
 Coord = Annotated[float, Field(allow_inf_nan=False, ge=-100_000, le=100_000)]  # mm: a 200 m site is plenty
 Size = Annotated[float, Field(allow_inf_nan=False, ge=20, le=1000)]
-MIN_LENGTH = 50.0  # mm: shorter than any real timber, longer than a double click
+Point = tuple[Coord, Coord, Coord]
 
 
-def _length(a, b):
-    return sum((q - p) ** 2 for p, q in zip(a, b)) ** 0.5
-
-
-class MemberIn(BaseModel):
-    start: tuple[Coord, Coord, Coord]
-    end: tuple[Coord, Coord, Coord]
-    width: Size
-    height: Size
+class End(BaseModel):
+    """One end of a new timber: an existing node, a point on an existing timber, or a free point."""
+    node: Optional[str] = None
+    on: Optional[str] = None
+    point: Optional[Point] = None
 
     @model_validator(mode="after")
-    def _long_enough(self):
-        if _length(self.start, self.end) < MIN_LENGTH:
-            raise ValueError(f"a timber must be at least {MIN_LENGTH:.0f} mm long")
+    def _one_kind(self):
+        if (self.node is None) == (self.point is None):
+            raise ValueError("an end is a node or a point")
+        if self.on is not None and self.point is None:
+            raise ValueError("a point on a timber needs the point")
         return self
 
 
-class MemberPatch(BaseModel):
-    start: Optional[tuple[Coord, Coord, Coord]] = None
-    end: Optional[tuple[Coord, Coord, Coord]] = None
-    width: Optional[Size] = None
-    height: Optional[Size] = None
+class EdgeIn(BaseModel):
+    a: End
+    b: End
+    type: Optional[Literal["post", "beam", "brace"]] = None
+    depth: Optional[Size] = None
+    thickness: Optional[Size] = None
+
+
+class EdgePatch(BaseModel):
+    type: Optional[Literal["post", "beam", "brace"]] = None
+    depth: Optional[Size] = None
+    thickness: Optional[Size] = None
+
+
+class BracePatch(BaseModel):
+    drop: Optional[Annotated[float, Field(allow_inf_nan=False, gt=0, le=20_000)]] = None
+    run: Optional[Annotated[float, Field(allow_inf_nan=False, gt=0, le=20_000)]] = None
+    angle: Optional[Annotated[float, Field(allow_inf_nan=False, gt=0, lt=180)]] = None
+    lock: Optional[Literal["drop", "run", "angle"]] = None
+
+
+class NodePatch(BaseModel):
+    point: Point
 
 
 def scene(doc):
@@ -62,12 +78,15 @@ def scene(doc):
     except RuntimeError as e:  # the drawing still shows; the overlay and export say why not
         export_error = str(e)
     members = []
-    for m in doc.members:
+    for e, m in zip(doc.edges, doc.timbers()):
         mesh = member_mesh(beams[m.id])
         mesh["failures"] = failures.get(m.id, []) + mesh["failures"]
-        members.append({"id": m.id, "name": m.name, "start": m.start, "end": m.end, "width": m.width,
-                        "height": m.height, **mesh, "overlay": overlays.get(m.id)})
-    return {"members": members, "frames": [asdict(f) for f in doc.frames], "export_error": export_error}
+        members.append({"id": e.id, "name": e.name, "type": e.type, "a": e.a, "b": e.b, "start": m.start, "end": m.end,
+                        "depth": e.depth, "thickness": e.thickness,
+                        "length": sum((q - p) ** 2 for p, q in zip(m.start, m.end)) ** 0.5,
+                        "brace": doc.brace(e.id), **mesh, "overlay": overlays.get(m.id)})
+    nodes = [{"id": n.id, "name": n.name, "point": doc.position(n.id), "on": n.on, "origin": n.origin} for n in doc.nodes]
+    return {"members": members, "nodes": nodes, "frames": [asdict(f) for f in doc.frames], "export_error": export_error}
 
 
 class Store:
@@ -95,8 +114,11 @@ class Store:
             doc = copy.deepcopy(self.doc)
             try:
                 change(doc)
+                doc.validate()
             except KeyError as e:
-                raise HTTPException(404, f"no member {e.args[0]}")
+                raise HTTPException(404, f"no node or timber {e.args[0]}")
+            except ValueError as e:
+                raise HTTPException(422, str(e))
             try:
                 built = scene(doc)
             except Exception as e:  # never save a document that can't be shown: it would lock the carpenter out
@@ -114,23 +136,25 @@ def create_app(store):
         with store.lock:
             return store.scene()
 
-    @app.post("/api/members")
-    def add_member(m: MemberIn):
-        return store.edit(lambda d: d.add_member(m.start, m.end, m.width, m.height))
+    @app.post("/api/edges")
+    def add_edge(e: EdgeIn):
+        return store.edit(lambda d: d.add_edge(e.a.model_dump(exclude_none=True), e.b.model_dump(exclude_none=True),
+                                               e.type, e.depth, e.thickness))
 
-    @app.patch("/api/members/{member_id}")
-    def change_member(member_id: str, p: MemberPatch):
-        changes = p.model_dump(exclude_none=True)
+    @app.patch("/api/edges/{edge_id}")
+    def change_edge(edge_id: str, p: EdgePatch):
+        return store.edit(lambda d: d.change_edge(edge_id, **p.model_dump(exclude_none=True)))
 
-        def change(d):
-            old = d.member(member_id)
-            if _length(changes.get("start", old.start), changes.get("end", old.end)) < MIN_LENGTH:
-                raise HTTPException(422, f"a timber must be at least {MIN_LENGTH:.0f} mm long")
-            d.change_member(member_id, **changes)
-        return store.edit(change)
+    @app.patch("/api/edges/{edge_id}/brace")
+    def set_brace(edge_id: str, p: BracePatch):
+        return store.edit(lambda d: d.set_brace(edge_id, **p.model_dump(exclude_none=True)))
 
-    @app.delete("/api/members/{member_id}")
-    def delete_member(member_id: str):
-        return store.edit(lambda d: d.delete_member(member_id))
+    @app.delete("/api/edges/{edge_id}")
+    def delete_edge(edge_id: str):
+        return store.edit(lambda d: d.delete_edge(edge_id))
+
+    @app.patch("/api/nodes/{node_id}")
+    def move_node(node_id: str, p: NodePatch):
+        return store.edit(lambda d: d.move_node(node_id, p.point))
 
     return app

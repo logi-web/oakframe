@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
-import type { Frame, Member } from "../api/scene";
+import type { Frame, Member, Node } from "../api/scene";
+import { fitLabels, label } from "./label";
 import { overlayObject } from "./overlay";
 
 THREE.Object3D.DEFAULT_UP.set(0, 0, 1); // model space is Z-up, mm
@@ -42,6 +43,8 @@ export class View {
   private overlay = new THREE.Group();
   private floor = new THREE.Group();
   private wallGrid = new THREE.Group();
+  /** The wireframe: centrelines and named nodes, drawn over the timbers. */
+  private wire = new THREE.Group();
 
   constructor(container: HTMLElement) {
     this.renderer.setPixelRatio(window.devicePixelRatio);
@@ -55,9 +58,31 @@ export class View {
     this.controls = new OrbitControls(this.camera, this.renderer.domElement);
     this.overlay.visible = false; // off until asked for; each rebuild keeps the current setting
     this.marks.renderOrder = 999;
-    this.scene.add(this.members, this.overlay, this.floor, this.wallGrid, this.marks);
+    this.scene.add(this.members, this.overlay, this.floor, this.wallGrid, this.wire, this.marks);
     window.addEventListener("resize", () => this.resize());
-    this.renderer.setAnimationLoop(() => this.renderer.render(this.scene, this.camera));
+    this.renderer.setAnimationLoop(() => {
+      fitLabels(this.scene, this.camera, this.renderer.domElement.clientHeight);
+      this.renderer.render(this.scene, this.camera);
+    });
+  }
+
+  /** Replace the wireframe: a thin line on every centreline, a dot and a name on every node. */
+  setWire(members: Member[], nodes: Node[]) {
+    dispose(this.wire);
+    this.wire.clear();
+    const pts = members.flatMap((m) => [new THREE.Vector3(...m.start), new THREE.Vector3(...m.end)]);
+    const lines = new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(pts),
+      new THREE.LineBasicMaterial({ color: 0x3b3020, depthTest: false, transparent: true, opacity: 0.7 }));
+    lines.renderOrder = 900;
+    const dots = new THREE.Points(new THREE.BufferGeometry().setFromPoints(nodes.map((n) => new THREE.Vector3(...n.point))),
+      new THREE.PointsMaterial({ color: 0x3b3020, size: 7, sizeAttenuation: false, depthTest: false, transparent: true }));
+    dots.renderOrder = 901;
+    this.wire.add(lines, dots);
+    for (const n of nodes) {
+      const tag = label(n.name, new THREE.Vector3(...n.point), "#3b3020", 11);
+      tag.center.set(-0.15, -0.35); // up and right of the dot
+      this.wire.add(tag);
+    }
   }
 
   /** Replace the drawn members. The first call also frames the camera and lays the floor grid. */
@@ -80,6 +105,12 @@ export class View {
     const grid = new THREE.GridHelper(Math.ceil(Math.max(size.x, size.y) * 2 / 1000) * 1000, 20, 0xb5a789, 0xd8cfbb);
     grid.rotation.x = Math.PI / 2; // GridHelper lies in XZ; the framing floor is XY
     this.floor.add(grid);
+  }
+
+  /** Empty the marks group, freeing what it held. */
+  clearMarks() {
+    dispose(this.marks);
+    this.marks.clear();
   }
 
   /** Tint one member as selected (null: none). */

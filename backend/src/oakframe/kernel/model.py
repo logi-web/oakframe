@@ -15,7 +15,7 @@ def build_model(doc):
     """Returns (model, {member id: beam}, {member id: [failure messages]})."""
     model = TimberModel(tolerance=MM)
     beams, failures = {}, {}
-    for m in doc.members:
+    for m in doc.timbers():
         beams[m.id] = Beam.from_centerline(Line(Point(*m.start), Point(*m.end)), m.width, m.height)
         model.add_element(beams[m.id])
     by_beam = {id(b): k for k, b in beams.items()}

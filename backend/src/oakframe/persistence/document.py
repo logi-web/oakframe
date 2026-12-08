@@ -1,69 +1,294 @@
-"""The frame document: frames, members and joints. It is the source of truth; the compas model is rebuilt
-from it on every change. Saved as our own JSON with a schema version, not compas's save format (C20, C82)."""
+"""The frame document: a wireframe of nodes and typed edges, plus joints and wall frames. It is the source of
+truth; timbers and the compas model are derived from it on every change. Our own JSON with a schema
+version (C20, C82). Operations raise ValueError for an edit that can't stand (the API answers 422) and
+KeyError for an unknown id (404)."""
 import json
+import math
 import os
 import tempfile
 from dataclasses import asdict, dataclass, field, replace
 
 from oakframe.datum.frame2d import Frame2D
-from oakframe.members.member import JointRef, Member
+from oakframe.members.member import DEFAULT_SIZE, PREFIX, TYPES, Edge, JointRef, Member, Node
 
-SCHEMA = 1
+SCHEMA = 2
+MIN_LENGTH = 50.0  # mm: shorter than any real timber, longer than a double click
+END_GAP = 1.0      # mm: a node on a timber must sit at least this far from its ends
+MERGE = 0.5        # mm: a drawn point this close to a node is that node
+
+
+def _sub(a, b):
+    return tuple(x - y for x, y in zip(a, b))
+
+
+def _dot(a, b):
+    return sum(x * y for x, y in zip(a, b))
+
+
+def _len(v):
+    return math.sqrt(_dot(v, v))
+
+
+def _unit(v):
+    n = _len(v)
+    return tuple(x / n for x in v)
+
+
+def _along(o, d, t):
+    return tuple(a + b * t for a, b in zip(o, d))
 
 
 @dataclass
 class Document:
     frames: list = field(default_factory=list)
-    members: list = field(default_factory=list)
+    nodes: list = field(default_factory=list)
+    edges: list = field(default_factory=list)
     joints: list = field(default_factory=list)
     next_id: int = 1
 
-    def member(self, member_id):
-        for m in self.members:
-            if m.id == member_id:
-                return m
-        raise KeyError(member_id)
+    # ---- lookup and geometry -------------------------------------------------------------------------
+    def node(self, nid):
+        for n in self.nodes:
+            if n.id == nid:
+                return n
+        raise KeyError(nid)
 
-    def add_member(self, start, end, width, height):
-        m = Member(f"m{self.next_id}", self._name(start, end), tuple(start), tuple(end), width, height)
+    def edge(self, eid):
+        for e in self.edges:
+            if e.id == eid:
+                return e
+        raise KeyError(eid)
+
+    def position(self, nid, _seen=()):
+        n = self.node(nid)
+        if n.point is not None:
+            return n.point
+        if nid in _seen:
+            raise ValueError("these nodes are placed on each other in a loop")
+        e = self.edge(n.on)
+        o = self.position(n.origin, _seen + (nid,))
+        other = self.position(e.b if n.origin == e.a else e.a, _seen + (nid,))
+        return _along(o, _unit(_sub(other, o)), n.distance)
+
+    def timbers(self):
+        return [Member(e.id, e.name, self.position(e.a), self.position(e.b), e.thickness, e.depth) for e in self.edges]
+
+    def validate(self):
+        """Every timber long enough; every node on a timber strictly inside it."""
+        for e in self.edges:
+            if e.a == e.b or _len(_sub(self.position(e.b), self.position(e.a))) < MIN_LENGTH:
+                raise ValueError(f"{e.name} would be shorter than {MIN_LENGTH:.0f} mm")
+        for n in self.nodes:
+            if n.on is not None:
+                e = self.edge(n.on)
+                if n.origin not in (e.a, e.b):
+                    raise ValueError(f"{n.name} is measured from a node that isn't an end of {e.name}")
+                length = _len(_sub(self.position(e.b), self.position(e.a)))
+                if not END_GAP <= n.distance <= length - END_GAP:
+                    raise ValueError(f"{n.name} would fall off the end of {e.name}")
+
+    # ---- making nodes --------------------------------------------------------------------------------
+    def _id(self, prefix):
+        i = f"{prefix}{self.next_id}"
         self.next_id += 1
-        self.members.append(m)
-        return m
+        return i
 
-    def change_member(self, member_id, **changes):
-        i = self.members.index(self.member(member_id))
-        self.members[i] = replace(self.members[i], **{k: tuple(v) if k in ("start", "end") else v for k, v in changes.items()})
-        return self.members[i]
-
-    def delete_member(self, member_id):
-        self.members.remove(self.member(member_id))
-        self.joints = [j for j in self.joints if member_id not in j.members]  # a joint can't outlive its members
-
-    def _name(self, start, end):
-        d = [b - a for a, b in zip(start, end)]
-        vertical = abs(d[2]) > 0.999 * sum(c * c for c in d) ** 0.5
-        prefix = "P" if vertical else "B"
-        used = {m.name for m in self.members}
+    def _name(self, prefix, used):
         n = 1
         while f"{prefix}{n}" in used:
             n += 1
         return f"{prefix}{n}"
 
+    def add_node(self, point):
+        for n in self.nodes:  # a point on an existing node is that node
+            if _len(_sub(self.position(n.id), point)) < MERGE:
+                return n.id
+        n = Node(self._id("n"), self._name("N", {x.name for x in self.nodes}), point=tuple(float(c) for c in point))
+        self.nodes.append(n)
+        return n.id
+
+    def _node_on(self, eid, point):
+        """A node where `point` projects onto timber `eid`, measured from its end `a`; an end itself if close."""
+        e = self.edge(eid)
+        a, b = self.position(e.a), self.position(e.b)
+        d = _unit(_sub(b, a))
+        t = _dot(_sub(point, a), d)
+        length = _len(_sub(b, a))
+        if t < END_GAP + MERGE:
+            return e.a
+        if t > length - END_GAP - MERGE:
+            return e.b
+        n = Node(self._id("n"), self._name("N", {x.name for x in self.nodes}), on=eid, origin=e.a, distance=t)
+        self.nodes.append(n)
+        return n.id
+
+    def node_from(self, spec):
+        """{"node": id} | {"point": xyz} | {"on": edge id, "point": xyz}"""
+        if "node" in spec:
+            return self.node(spec["node"]).id
+        if "on" in spec:
+            return self._node_on(spec["on"], tuple(spec["point"]))
+        return self.add_node(tuple(spec["point"]))
+
+    def _anchor(self, nid, corner):
+        """Measure an on-timber node from `corner` (an end of its timber), keeping where it is."""
+        n = self.node(nid)
+        if n.on is None or n.origin == corner:
+            return
+        d = _len(_sub(self.position(nid), self.position(corner)))
+        self.nodes[self.nodes.index(n)] = replace(n, origin=corner, distance=d)
+
+    # ---- edges ---------------------------------------------------------------------------------------
+    def add_edge(self, a_spec, b_spec, type=None, depth=None, thickness=None):
+        a, b = self.node_from(a_spec), self.node_from(b_spec)
+        if a == b:
+            raise ValueError("a timber needs two different ends")
+        pa, pb = self.position(a), self.position(b)
+        if type is None:
+            d = _unit(_sub(pb, pa)) if _len(_sub(pb, pa)) > 0 else (0, 0, 1)
+            type = "post" if abs(d[2]) > 0.999 else "beam" if abs(d[2]) < 0.001 else "brace"
+        if type not in TYPES:
+            raise ValueError(f"unknown timber type {type!r}")
+        dd, dt = DEFAULT_SIZE[type]
+        e = Edge(self._id("m"), self._name(PREFIX[type], {x.name for x in self.edges}), a, b, type,
+                 float(depth or dd), float(thickness or dt))
+        self.edges.append(e)
+        # a brace between two timbers that meet at a corner is set out from that corner (N1-N4-N5)
+        na, nb = self.node(a), self.node(b)
+        if na.on and nb.on:
+            ea, eb = self.edge(na.on), self.edge(nb.on)
+            shared = {ea.a, ea.b} & {eb.a, eb.b}
+            if len(shared) == 1:
+                corner = shared.pop()
+                self._anchor(a, corner)
+                self._anchor(b, corner)
+        return e
+
+    def change_edge(self, eid, type=None, depth=None, thickness=None):
+        e = self.edge(eid)
+        changes = {k: float(v) for k, v in (("depth", depth), ("thickness", thickness)) if v is not None}
+        if type is not None and type != e.type:
+            if type not in TYPES:
+                raise ValueError(f"unknown timber type {type!r}")
+            changes.update(type=type, name=self._name(PREFIX[type], {x.name for x in self.edges if x.id != eid}))
+        self.edges[self.edges.index(e)] = replace(e, **changes)
+
+    def delete_edge(self, eid):
+        e = self.edge(eid)
+        for n in list(self.nodes):  # nodes on this timber stay where they are, as free nodes
+            if n.on == eid:
+                self.nodes[self.nodes.index(n)] = Node(n.id, n.name, point=self.position(n.id))
+        self.edges.remove(e)
+        self.joints = [j for j in self.joints if eid not in j.members]  # a joint can't outlive its timbers
+        used = {x for g in self.edges for x in (g.a, g.b)}
+        self.nodes = [n for n in self.nodes if n.id in used]
+
+    def move_node(self, nid, point):
+        n = self.node(nid)
+        if n.point is not None:
+            self.nodes[self.nodes.index(n)] = replace(n, point=tuple(float(c) for c in point))
+            return
+        o = self.position(n.origin)  # a node on a timber slides along it
+        e = self.edge(n.on)
+        other = self.position(e.b if n.origin == e.a else e.a)
+        self.nodes[self.nodes.index(n)] = replace(n, distance=_dot(_sub(point, o), _unit(_sub(other, o))))
+
+    # ---- brace set-out -------------------------------------------------------------------------------
+    def setout(self, eid):
+        """For a brace set out from a corner, (corner, drop node, run node, corner angle); else None.
+        The drop node is the one on the steeper timber (the post)."""
+        e = self.edge(eid)
+        na, nb = self.node(e.a), self.node(e.b)
+        if not (na.on and nb.on and na.origin == nb.origin):
+            return None
+        c = self.position(na.origin)
+        ua, ub = _unit(_sub(self.position(na.id), c)), _unit(_sub(self.position(nb.id), c))
+        drop, run = (na, nb) if abs(ua[2]) >= abs(ub[2]) else (nb, na)
+        theta = math.acos(max(-1.0, min(1.0, _dot(ua, ub))))
+        return na.origin, drop.id, run.id, theta
+
+    def brace(self, eid):
+        """{"drop", "run", "angle", "lock"} of a set-out brace (angle in degrees, from the beam), else None."""
+        s = self.setout(eid)
+        if s is None:
+            return None
+        _, dn, rn, theta = s
+        drop, run = self.node(dn).distance, self.node(rn).distance
+        # law of sines in the triangle corner-drop-run: angle at the run node, between brace and beam
+        alpha = math.atan2(drop * math.sin(theta), run - drop * math.cos(theta))
+        return {"drop": drop, "run": run, "angle": math.degrees(alpha), "lock": self.edge(eid).lock}
+
+    def set_brace(self, eid, drop=None, run=None, angle=None, lock=None):
+        """Type one of drop / run / angle: the locked one stays and the third follows. Typing the locked one
+        keeps the angle (the brace grows or shrinks in proportion); with the angle locked, the drop stays."""
+        s = self.setout(eid)
+        if s is None:
+            raise ValueError("this brace isn't set out from a corner")
+        _, dn, rn, theta = s
+        e = self.edge(eid)
+        if lock is not None:
+            if lock not in ("drop", "run", "angle"):
+                raise ValueError(f"unknown lock {lock!r}")
+            e = replace(e, lock=lock)
+            self.edges[self.edges.index(self.edge(eid))] = e
+        typed = {k: v for k, v in (("drop", drop), ("run", run), ("angle", angle)) if v is not None}
+        if len(typed) > 1:
+            raise ValueError("type one value at a time")
+        if not typed:
+            return
+        (key, value), = typed.items()
+        now = self.brace(eid)
+        keep = e.lock if key != e.lock else ("angle" if e.lock != "angle" else "drop")
+        known = {key: float(value), keep: now[keep]}
+        d, r, a = known.get("drop"), known.get("run"), known.get("angle")
+        if a is not None:
+            alpha = math.radians(a)
+            other = math.pi - theta - alpha  # the angle at the drop node
+            if not (0 < alpha and other > 0):
+                raise ValueError(f"a brace can't make {a:.1f}° here")
+            if d is not None:
+                r = d * math.sin(other) / math.sin(alpha)
+            else:
+                d = r * math.sin(alpha) / math.sin(other)
+        if d is None or r is None or d <= 0 or r <= 0:
+            raise ValueError("that set-out isn't possible")
+        self.nodes[self.nodes.index(self.node(dn))] = replace(self.node(dn), distance=d)
+        self.nodes[self.nodes.index(self.node(rn))] = replace(self.node(rn), distance=r)
+
+    # ---- saving --------------------------------------------------------------------------------------
     def to_json(self):
         return json.dumps({"schema": SCHEMA, "next_id": self.next_id,
                            "frames": [asdict(f) for f in self.frames],
-                           "members": [asdict(m) for m in self.members],
+                           "nodes": [asdict(n) for n in self.nodes],
+                           "edges": [asdict(e) for e in self.edges],
                            "joints": [asdict(j) for j in self.joints]}, indent=1)
 
     @classmethod
     def from_json(cls, text):
         d = json.loads(text)
-        if d.get("schema") != SCHEMA:  # shortcut: one schema so far; add migrations when it changes
+        if d.get("schema") == 1:
+            return cls._from_schema_1(d)
+        if d.get("schema") != SCHEMA:
             raise ValueError(f"unknown document schema {d.get('schema')!r}")
         return cls([Frame2D(f["name"], tuple(f["origin"]), tuple(f["xaxis"]), tuple(f["yaxis"])) for f in d["frames"]],
-                   [Member(m["id"], m["name"], tuple(m["start"]), tuple(m["end"]), m["width"], m["height"]) for m in d["members"]],
+                   [Node(n["id"], n["name"], tuple(n["point"]) if n["point"] is not None else None, n["on"], n["origin"], n["distance"])
+                    for n in d["nodes"]],
+                   [Edge(**e) for e in d["edges"]],
                    [JointRef(j["kind"], tuple(j["members"]), j["params"]) for j in d["joints"]],
                    d["next_id"])
+
+    @classmethod
+    def _from_schema_1(cls, d):
+        """Phase 4 saves: free timbers. Ends that meet become one node; types come from direction."""
+        doc = cls([Frame2D(f["name"], tuple(f["origin"]), tuple(f["xaxis"]), tuple(f["yaxis"])) for f in d["frames"]],
+                  next_id=d["next_id"])
+        for m in d["members"]:
+            a, b = doc.add_node(tuple(m["start"])), doc.add_node(tuple(m["end"]))
+            v = _unit(_sub(doc.position(b), doc.position(a)))
+            t = "post" if abs(v[2]) > 0.999 else "beam" if abs(v[2]) < 0.001 else "brace"
+            doc.edges.append(Edge(m["id"], m["name"], a, b, t, float(m["height"]), float(m["width"])))
+        doc.joints = [JointRef(j["kind"], tuple(j["members"]), j["params"]) for j in d["joints"]]
+        return doc
 
     def save(self, path):
         """Atomic: a crash mid-write leaves the previous file whole."""

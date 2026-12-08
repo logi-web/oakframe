@@ -1,14 +1,20 @@
 // shortcut: hand-written to match backend oakframe/api/app.py; replace with the OpenAPI-generated client when routes grow
 export type Vec3 = [number, number, number];
+export type TimberType = "post" | "beam" | "brace";
+export type Lock = "drop" | "run" | "angle";
 export interface Side { rs: number; centre: Vec3; normal: Vec3; span: number; processings: string[] }
 export interface Overlay { sides: Side[]; origin: Vec3; xaxis: Vec3; length: number }
+export interface Brace { drop: number; run: number; angle: number; lock: Lock }
 export interface Member {
-  id: string; name: string; start: Vec3; end: Vec3; width: number; height: number;
+  id: string; name: string; type: TimberType; a: string; b: string; start: Vec3; end: Vec3;
+  depth: number; thickness: number; length: number; brace: Brace | null;
   positions: number[]; triangles: number[]; edges: number[][]; failures: string[]; overlay: Overlay | null;
 }
+export interface Node { id: string; name: string; point: Vec3; on: string | null; origin: string | null }
 export interface Frame { name: string; origin: Vec3; xaxis: Vec3; yaxis: Vec3 }
-export interface Scene { members: Member[]; frames: Frame[]; export_error: string | null }
-export interface MemberChange { start?: Vec3; end?: Vec3; width?: number; height?: number }
+export interface Scene { members: Member[]; nodes: Node[]; frames: Frame[]; export_error: string | null }
+/** One end of a new timber: an existing node, a point on a timber, or a free point. */
+export type End = { node: string } | { on: string; point: Vec3 } | { point: Vec3 };
 
 async function call(method: string, path: string, body?: unknown): Promise<Scene> {
   const r = await fetch(path, {
@@ -23,6 +29,8 @@ async function call(method: string, path: string, body?: unknown): Promise<Scene
 }
 
 export const fetchScene = () => call("GET", "/api/scene");
-export const addMember = (m: Required<MemberChange>) => call("POST", "/api/members", m);
-export const changeMember = (id: string, c: MemberChange) => call("PATCH", `/api/members/${id}`, c);
-export const deleteMember = (id: string) => call("DELETE", `/api/members/${id}`);
+export const addEdge = (a: End, b: End) => call("POST", "/api/edges", { a, b });
+export const changeEdge = (id: string, c: { type?: TimberType; depth?: number; thickness?: number }) => call("PATCH", `/api/edges/${id}`, c);
+export const setBrace = (id: string, c: { drop?: number; run?: number; angle?: number; lock?: Lock }) => call("PATCH", `/api/edges/${id}/brace`, c);
+export const deleteEdge = (id: string) => call("DELETE", `/api/edges/${id}`);
+export const moveNode = (id: string, point: Vec3) => call("PATCH", `/api/nodes/${id}`, { point });
