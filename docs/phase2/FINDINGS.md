@@ -40,6 +40,6 @@ Reference-side overlay (phase 3), drawing and editing (phase 4), node box (phase
 ## Run it
 
 ```
-cd backend && python tools/serve_model_b.py      # http://127.0.0.1:8000
+cd backend && python tools/serve.py               # http://127.0.0.1:8000 (see README.md)
 cd frontend && npm install && npm run dev        # http://127.0.0.1:5173
 ```
