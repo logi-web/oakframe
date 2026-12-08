@@ -9,7 +9,7 @@ const CLICK_PX = 4;   // a press that moves less than this is a click, not a pan
 const INK = 0x1d3f8f;
 const DIM = "#9a3412";
 
-export type Tool = "select" | "draw";
+export type Tool = "select" | "draw" | "measure";
 
 export interface EditorHost {
   view: View;
@@ -19,6 +19,8 @@ export interface EditorHost {
   remove(id: string): Promise<void>;
   say(text: string): void;
   selected(id: string | null): void;
+  /** A measurement between two nodes was made (or cleared, with null). */
+  measured(a: Node | null, b: Node | null): void;
 }
 
 /** Where a click landed: the end it gives a new timber, the point, and what it snapped to, in words. */
@@ -34,6 +36,7 @@ export class Editor {
   private start: Snap | null = null;   // first click of a timber being drawn
   private drag: string | null = null;  // node being dragged
   private down: { x: number; y: number } | null = null;
+  private measure: { a: string; b: string | null } | null = null;  // node ids, in click order
 
   constructor(private host: EditorHost) {
     const el = host.view.renderer.domElement;
@@ -45,7 +48,10 @@ export class Editor {
 
   setTool(t: Tool) {
     this.tool = t;
+    this.measure = null;
     this.cancel();
+    this.select(this.selection); // the panel goes back to the selected timber
+    if (t === "measure") this.host.say("Click two nodes to measure between them. Works in any view.");
     if (t === "draw") this.host.say(this.host.view.frame ? "Click a node, a timber or the grid where the timber starts: that sets the drawing plane." : "Pick a flat view (Front, Top, …) to draw in it.");
   }
 
@@ -59,6 +65,8 @@ export class Editor {
   /** Call after the scene changes or the view switches. */
   refresh() {
     if (this.selection && !this.member(this.selection)) this.selection = null;
+    if (this.measure && (!this.node(this.measure.a) || (this.measure.b && !this.node(this.measure.b)))) this.measure = null;
+    if (this.measure) return this.showMeasure();
     this.select(this.selection);
   }
 
@@ -192,6 +200,13 @@ export class Editor {
     }
     if (!click) return; // that was a pan or an orbit
     if (this.tool === "select") return this.select(this.host.view.pick(e));
+    if (this.tool === "measure") {
+      const n = this.nodeAt(e);
+      if (!n) return this.host.say("Click on a node.");
+      this.measure = !this.measure || this.measure.b ? { a: n.id, b: null } : { a: this.measure.a, b: n.id };
+      if (this.measure.a === this.measure.b) this.measure.b = null;
+      return this.showMeasure();
+    }
     const s = this.snapped(e);
     if (!s) return this.host.say("Pick a flat view (Front, Top, …) to draw in it.");
     if (!this.start) {
@@ -208,7 +223,7 @@ export class Editor {
 
   private onKey(e: KeyboardEvent) {
     if (e.target instanceof HTMLInputElement) return;
-    if (e.key === "Escape") { this.cancel(); this.host.say(""); }
+    if (e.key === "Escape") { this.measure = null; this.cancel(); this.select(this.selection); this.host.say(""); }
     if ((e.key === "Delete" || e.key === "Backspace") && this.selection) {
       const id = this.selection;
       this.select(null);
@@ -228,6 +243,29 @@ export class Editor {
 
   private mark(p: THREE.Vector3) {
     this.host.view.marks.add(points([p], 0xffffff, 11), points([p], INK, 8));
+  }
+
+  /** The measurement: its first node marked, then a dimension line between the two with the distance on it. */
+  private showMeasure() {
+    const view = this.host.view, m = this.measure!;
+    view.clearMarks();
+    const a = this.node(m.a)!, b = m.b ? this.node(m.b)! : null;
+    this.host.measured(a, b);
+    if (!b) {
+      this.mark(v3(a.point));
+      return this.host.say(`From ${a.name}: click the second node.`);
+    }
+    const pa = v3(a.point), pb = v3(b.point);
+    const line = new THREE.Line(new THREE.BufferGeometry().setFromPoints([pa, pb]),
+      new THREE.LineDashedMaterial({ color: 0x9a3412, dashSize: 60, gapSize: 30, depthTest: false, transparent: true }));
+    line.computeLineDistances();
+    view.marks.add(withOrder(line));
+    this.mark(pa);
+    this.mark(pb);
+    const tag = label(`${round(pa.distanceTo(pb))}`, pa.clone().lerp(pb, 0.5), DIM, 14);
+    tag.center.set(0.5, -0.3);
+    view.marks.add(tag);
+    this.host.say(`${a.name} to ${b.name}. Type a distance in the panel to move ${b.name}, or click two more nodes.`);
   }
 
   /** The selected timber's length, its end nodes as handles, and for a brace its set-out: drop, run and angle. */

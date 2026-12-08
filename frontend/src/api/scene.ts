@@ -7,7 +7,7 @@ export interface Overlay { sides: Side[]; origin: Vec3; xaxis: Vec3; length: num
 export interface Brace { drop: number; run: number; angle: number; lock: Lock }
 export interface Member {
   id: string; name: string; type: TimberType; a: string; b: string; start: Vec3; end: Vec3;
-  depth: number; thickness: number; length: number; brace: Brace | null;
+  depth: number; thickness: number; length: number; cut_length: number; brace: Brace | null;
   positions: number[]; triangles: number[]; edges: number[][]; failures: string[]; overlay: Overlay | null;
 }
 export interface Node { id: string; name: string; point: Vec3; on: string | null; origin: string | null }

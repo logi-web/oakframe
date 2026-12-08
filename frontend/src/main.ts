@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { addEdge, changeEdge, deleteEdge, fetchScene, moveNode, setBrace, type Lock, type Member, type Vec3, type Scene, type TimberType } from "./api/scene";
+import { addEdge, changeEdge, deleteEdge, fetchScene, moveNode, setBrace, type Lock, type Member, type Node, type Vec3, type Scene, type TimberType } from "./api/scene";
 import { Editor, type Tool } from "./modes/frame/editor";
 import { View } from "./scene/view";
 
@@ -94,6 +94,9 @@ function fillPanel(m: Member | undefined) {
   numberBox(size, m.thickness, "thickness, mm", (v) => attempt(() => changeEdge(m.id, { thickness: v })));
   size.append(" mm");
   row("depth × thickness").className = "note";
+  const cut = row();
+  cut.append(Object.assign(document.createElement("span"), { textContent: "cut", className: "key" }));
+  cut.append(`${Math.round(m.cut_length)} mm, end of joint to end of joint`);
   const len = row();
   len.append(Object.assign(document.createElement("span"), { textContent: "length", className: "key" }));
   if (m.brace) len.append(`${Math.round(m.length)} mm c–c`); // a set-out brace's length follows drop, run and angle
@@ -124,6 +127,27 @@ function fillPanel(m: Member | undefined) {
   el(row(), "Delete", () => { editor.select(null); attempt(() => deleteEdge(m.id)); }, "Delete this timber (or press Delete)");
 }
 
+/** The panel for a measurement: the distance between two nodes, typed over to move the second node along the line. */
+function fillMeasure(a: Node | null, b: Node | null) {
+  panel.replaceChildren();
+  panel.hidden = !a;
+  if (!a) return;
+  const h = document.createElement("h2");
+  h.textContent = b ? `Measure ${a.name} → ${b.name}` : `Measure from ${a.name}`;
+  panel.appendChild(h);
+  if (!b) return void row("Click the second node.").classList.add("note");
+  const d = b.point.map((c, i) => c - a.point[i]);
+  const dist = Math.hypot(...d);
+  const r = row();
+  numberBox(r, dist, "distance, mm", (v) => {
+    const to = a.point.map((c, i) => c + (d[i] / dist) * v) as Vec3;
+    attempt(() => moveNode(b.id, to));
+  });
+  r.append(" mm c–c");
+  row(`across ${Math.round(d[0])} · along ${Math.round(d[1])} · up ${Math.round(d[2])}`).className = "note";
+  row(`Type a distance: ${b.name} moves along the line. Posts stay plumb and beams level, so timbers joined to it follow.`).className = "note";
+}
+
 const editor = new Editor({
   view,
   scene: () => current,
@@ -132,6 +156,7 @@ const editor = new Editor({
   remove: (id) => attempt(() => deleteEdge(id)),
   say,
   selected: (id) => fillPanel(current.members.find((x) => x.id === id)),
+  measured: fillMeasure,
 });
 
 function setTool(t: Tool, b: HTMLElement) {
@@ -141,6 +166,7 @@ function setTool(t: Tool, b: HTMLElement) {
 const toolButtons = [
   el(tools, "Select", () => setTool("select", toolButtons[0]), "Click a timber; drag nodes in a flat view"),
   el(tools, "Draw timber", () => setTool("draw", toolButtons[1]), "In a flat view (Front, Top, …): click the start, then the end; nodes and timbers snap"),
+  el(tools, "Measure", () => setTool("measure", toolButtons[2]), "Click two nodes: see the distance, type one to move the second node"),
 ];
 press(toolButtons, toolButtons[0]);
 

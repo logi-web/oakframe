@@ -174,8 +174,9 @@ def test_type_and_size_change(api):
     br = by_name(brace(c))["Br1"]
     s = c.patch(f"/api/edges/{br['id']}", json={"depth": 175, "thickness": 125}).json()
     assert (by_name(s)["Br1"]["depth"], by_name(s)["Br1"]["thickness"]) == (175, 125)
-    s = c.patch(f"/api/edges/{br['id']}", json={"type": "beam"}).json()
-    assert by_name(s)["B3"]["id"] == br["id"]  # renamed with its type, same timber
+    b1 = by_name(s)["B1"]
+    s = c.patch(f"/api/edges/{b1['id']}", json={"type": "brace"}).json()   # any timber may be a brace
+    assert by_name(s)["Br2"]["id"] == b1["id"]  # renamed with its type, same timber
 
 
 def test_two_timbers_in_a_line_both_get_their_overlay(api):
@@ -185,14 +186,35 @@ def test_two_timbers_in_a_line_both_get_their_overlay(api):
     assert s["export_error"] is None and by_name(s)["B3"]["overlay"] and by_name(s)["B1"]["overlay"]
 
 
-def test_moving_a_timber_out_of_its_joint_shows_red_and_does_not_crash(api):
+def test_posts_stay_plumb_and_beams_stay_level_when_a_node_moves(api):
     _, c = api
     s = c.get("/api/scene").json()
     s = c.patch(f"/api/nodes/{by_name(s)['P1']['a']}", json={"point": [0, 0, -300]}).json()  # a longer post: still fine
     assert not any(m["failures"] for m in s["members"])
     corner = node(s, "N1")["id"]
-    s = c.patch(f"/api/nodes/{corner}", json={"point": [0, 0, 3500]}).json()  # the plates' far ends stay: they slope
-    assert by_name(s)["B1"]["failures"] and by_name(s)["B1"]["start"] == [0, 0, 3500]
+    m = by_name(c.patch(f"/api/nodes/{corner}", json={"point": [0, 0, 3500]}).json())  # the plates rise with the corner
+    assert m["B1"]["start"] == [0, 0, 3500] and m["B1"]["end"] == [3000, 0, 3500] and m["B2"]["end"] == [0, 3000, 3500]
+    assert m["P1"]["start"] == [0, 0, -300] and not any(x["failures"] for x in m.values())
+    m = by_name(c.patch(f"/api/nodes/{m['P1']['a']}", json={"point": [400, 0, -300]}).json())  # the foot takes the corner
+    assert m["P1"]["end"] == [400, 0, 3500] and m["B1"]["start"] == [400, 0, 3500]
+
+
+def test_a_sloping_timber_cannot_be_made_a_post_or_beam(api):
+    path, c = api
+    br = by_name(brace(c))["Br1"]
+    before = path.read_text()
+    for t in ("post", "beam"):
+        r = c.patch(f"/api/edges/{br['id']}", json={"type": t})
+        assert r.status_code == 422 and ("plumb" in r.json()["detail"] or "level" in r.json()["detail"])
+    assert c.post("/api/edges", json={"a": {"point": [0, 0, 0]}, "b": {"point": [5, 0, 2400]}, "type": "post"}).status_code == 422
+    assert path.read_text() == before
+
+
+def test_cut_length_runs_from_joint_end_to_joint_end(scene):
+    members, s = scene
+    for name, m in by_name(s).items():
+        assert m["cut_length"] == pytest.approx(members[name].blank_length)
+    assert by_name(s)["P1"]["cut_length"] > by_name(s)["P1"]["length"] - 1  # the tenon reaches past the c-c length
 
 
 def test_section_change_keeps_the_joint(api):
@@ -267,11 +289,8 @@ def test_phase_4_saves_are_migrated():
 
 
 @pytest.mark.parametrize("name,end,to", [
-    ("B1", "b", [3000, 0, 3000]),          # a sloping plate
-    ("B1", "b", [0, 0, 5500]),             # a plate stood up (through the corner)
-    ("P1", "a", [2400, 0, 2500]),          # a post laid down
     ("B2", "b", [3000, 0, 2500]),          # B2 on top of B1
-    ("P1", "a", [-500, 0, -100]),          # a leaning post: the joint isn't written for it
+    ("P1", "a", [-500, 0, -100]),          # the corner pulled out of square by the post's foot
     ("B1", "b", [2121, 2121, 2500]),       # plates not square in plan
 ])
 def test_an_edit_that_breaks_the_joint_never_locks_the_frame(api, name, end, to):

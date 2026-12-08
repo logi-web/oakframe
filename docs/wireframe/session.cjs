@@ -38,10 +38,17 @@ const { chromium } = require('playwright');
   await click([1500, 0, 2500]);                 // B1
   await type('length', 3500);                   // the open end N3 goes out; the corner stays
   await shot('6b_B1_length_3500');
+  await button('Measure');
+  await click([0, 0, 0]);                       // N2, the post's foot
+  await click([0, 0, 2500]);                    // N1, the corner
+  await shot('6c_measure_N2_N1');
+  await type('distance', 2700);                 // N1 rises: the plates stay level and come with it
+  await shot('6d_measure_typed_2700');
+  await button('Select');
   await button('Top'); await p.waitForTimeout(400);
   await button('Draw timber');
-  await click([3000, 0, 2500]);                 // N3, the end of B1: sets the plane at the plates' height
-  r = settle(); await click([0, 3000, 2500]); await r;   // N4, the end of B2: a tie across the corner
+  await click([3500, 0, 2700]);                 // N3, the end of B1: sets the plane at the plates' height
+  r = settle(); await click([0, 3000, 2700]); await r;   // N4, the end of B2: a tie across the corner
   await button('Select');
   await shot('7_top_tie_N3_N4');
   await button('3D'); await p.waitForTimeout(400); await shot('8_3D');

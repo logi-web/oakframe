@@ -15,6 +15,7 @@ SCHEMA = 2
 MIN_LENGTH = 50.0  # mm: shorter than any real timber, longer than a double click
 END_GAP = 1.0      # mm: a node on a timber must sit at least this far from its ends
 MERGE = 0.5        # mm: a drawn point this close to a node is that node
+LOCK = 0.01        # mm: how far a post may be off plumb, or a beam off level, end to end
 
 
 def _sub(a, b):
@@ -74,10 +75,15 @@ class Document:
         return [Member(e.id, e.name, self.position(e.a), self.position(e.b), e.thickness, e.depth) for e in self.edges]
 
     def validate(self):
-        """Every timber long enough; every node on a timber strictly inside it."""
+        """Every timber long enough; posts plumb and beams level; every node on a timber strictly inside it."""
         for e in self.edges:
-            if e.a == e.b or _len(_sub(self.position(e.b), self.position(e.a))) < MIN_LENGTH:
+            d = _sub(self.position(e.b), self.position(e.a))
+            if e.a == e.b or _len(d) < MIN_LENGTH:
                 raise ValueError(f"{e.name} would be shorter than {MIN_LENGTH:.0f} mm")
+            if e.type == "post" and math.hypot(d[0], d[1]) > LOCK:
+                raise ValueError(f"{e.name} is a post and posts stay plumb: make it a brace to lean it")
+            if e.type == "beam" and abs(d[2]) > LOCK:
+                raise ValueError(f"{e.name} is a beam and beams stay level: make it a brace to slope it")
         for n in self.nodes:
             if n.on is not None:
                 e = self.edge(n.on)
@@ -145,8 +151,8 @@ class Document:
             raise ValueError("a timber needs two different ends")
         pa, pb = self.position(a), self.position(b)
         if type is None:
-            d = _unit(_sub(pb, pa)) if _len(_sub(pb, pa)) > 0 else (0, 0, 1)
-            type = "post" if abs(d[2]) > 0.999 else "beam" if abs(d[2]) < 0.001 else "brace"
+            v = _sub(pb, pa)
+            type = "post" if math.hypot(v[0], v[1]) <= LOCK else "beam" if abs(v[2]) <= LOCK else "brace"
         if type not in TYPES:
             raise ValueError(f"unknown timber type {type!r}")
         dd, dt = DEFAULT_SIZE[type]
@@ -202,9 +208,27 @@ class Document:
         self.nodes = [n for n in self.nodes if n.id in used]
 
     def move_node(self, nid, point):
+        """Move a node. Posts stay plumb and beams level, so the far ends of its posts follow it across, the far ends
+        of its beams follow it up and down, and so on through the frame. A node on a timber slides along it instead."""
         n = self.node(nid)
         if n.point is not None:
             self.nodes[self.nodes.index(n)] = replace(n, point=tuple(float(c) for c in point))
+            queue, moved = [nid], {nid}
+            while queue:
+                cur = queue.pop()
+                p = self.position(cur)
+                for e in self.edges:
+                    if e.type not in ("post", "beam") or cur not in (e.a, e.b):
+                        continue
+                    far = self.node(e.b if cur == e.a else e.a)
+                    if far.id in moved or far.point is None:  # an end on another timber can't follow: validate decides
+                        continue
+                    q = far.point
+                    new = (q[0], q[1], p[2]) if e.type == "beam" else (p[0], p[1], q[2])
+                    if new != q:
+                        self.nodes[self.nodes.index(far)] = replace(far, point=new)
+                        moved.add(far.id)
+                        queue.append(far.id)
             return
         o = self.position(n.origin)  # a node on a timber slides along it
         e = self.edge(n.on)

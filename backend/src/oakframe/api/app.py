@@ -85,6 +85,7 @@ def scene(doc):
         members.append({"id": e.id, "name": e.name, "type": e.type, "a": e.a, "b": e.b, "start": m.start, "end": m.end,
                         "depth": e.depth, "thickness": e.thickness,
                         "length": sum((q - p) ** 2 for p, q in zip(m.start, m.end)) ** 0.5,
+                        "cut_length": beams[m.id].blank_length,  # end of joint to end of joint: BTLx Part Length
                         "brace": doc.brace(e.id), **mesh, "overlay": overlays.get(m.id)})
     nodes = [{"id": n.id, "name": n.name, "point": doc.position(n.id), "on": n.on, "origin": n.origin} for n in doc.nodes]
     return {"members": members, "nodes": nodes, "frames": [asdict(f) for f in doc.frames], "export_error": export_error}
