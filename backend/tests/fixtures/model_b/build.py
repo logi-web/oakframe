@@ -1,0 +1,29 @@
+"""Model B fixture: corner post P1, lapped plates B1 (wall X) and B2 (wall Y).
+Joint values are FIXTURE ONLY (placeholders until the joint designer exists), not library truth:
+B2 on top, square tenon 1/3 of the post width, centred, through B1's half and halfway into B2's.
+"""
+from compas.geometry import Line, Point
+from compas_timber.elements import Beam
+from compas_timber.model import TimberModel
+
+from oakframe.kernel.build import MM
+from oakframe.kernel.corner import CornerTenonThroughLap
+
+POST_TOP, PLATE_Z, PLATE_LEN = 2400.0, 2500.0, 3000.0
+
+
+def build(post_down=False, b1_rev=False, b2_rev=False):
+    def line(a, b, rev):
+        return Line(Point(*b), Point(*a)) if rev else Line(Point(*a), Point(*b))
+
+    model = TimberModel(tolerance=MM)
+    p1 = Beam.from_centerline(line((0, 0, 0), (0, 0, POST_TOP), post_down), 200, 200)
+    b1 = Beam.from_centerline(line((0, 0, PLATE_Z), (PLATE_LEN, 0, PLATE_Z), b1_rev), 200, 200)
+    b2 = Beam.from_centerline(line((0, 0, PLATE_Z), (0, PLATE_LEN, PLATE_Z), b2_rev), 200, 200)
+    for b in (p1, b1, b2):
+        model.add_element(b)
+    CornerTenonThroughLap.create(model, p1, b1, b2, top_plate="b")  # FIXTURE ONLY
+    errors = model.process_joinery()
+    if errors:
+        raise RuntimeError(errors)
+    return model, {"P1": p1, "B1": b1, "B2": b2}

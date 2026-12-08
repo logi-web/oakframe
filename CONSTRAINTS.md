@@ -50,6 +50,9 @@ and its output is reviewed as geometry (render plus section), not as a text diff
 - **C40.** Known compas_timber 3.0.2 defects that make **rendered solids lie** while the BTLx parameters may be fine:
   - `Tenon.apply` / `DovetailTenon.apply` trim the tenon volume, which is in local space, against `beam.ref_sides`, which are in model space (`tenon.py:580`, `dovetail_tenon.py:671`). **Any beam not at the world origin silently loses its tenon.** Proved by translation and rotation tests and fixed by a local-space patch (`docs/phase0/spike/frame_test*.py`).
   - `Tenon`/`Mortise`/`Dovetail*` `.fillet(radius, edges)` passes `BrepEdge` objects where compas_brep 0.4.2 expects edge **indices**, so every non-SQUARE shape fails. Before failing, `Tenon.apply` has already trimmed the solid **in place**, so the failed feature is **half-applied**.
+  - `Mortise.volume_from_params_and_beam` ignores `StartDepth` (`mortise.py:498-524`), so a mortise starting below its face (spec p.56: at a housing or lap floor) is drawn at the face. The BTLx `StartDepth` is written correctly. Found in phase 1 (B2's mortise below its lap). Shim: `kernel/shims/mortise_start_depth.py`.
+  - Not a defect but a trap: `Tenon.from_plane_and_beam` centres the tenon itself, so its `start_y`/`start_depth` are **offsets from centred**, not distances from the face (`tenon.py:398-399, 467-476`).
+  - The drawn lap is ~0.1 mm oversize from compas's internal clearances (`lap.py` `_planes_from_params_and_beam`); the BTLx lap is exact.
   - Any feature failure goes into `element.debug_info`, not an exception. **`debug_info` must be empty or the node shows red.**
 - **C41.** Every shim for an upstream defect lives in `kernel/shims/`, has a **canary test** asserting the defect still exists upstream (so the shim gets removed when it's fixed), and is reported upstream.
 - **C42.** Verify joints by measurement, not appearance: per-member volume deltas against the expected processing volumes, pairwise interference volume = 0, and plan/elevation sections. A joint is not "done" without a section image.
@@ -67,7 +70,7 @@ and its output is reviewed as geometry (render plus section), not as a text diff
 - **C70. Box-orientation invariance.** Resolve the same node with the box aligned two different ways. The canonical exported processings must be identical. If they differ, the box is leaking into the output.
 - **C71. Face as checksum.** The face a carpenter declares by placement is compared with the ReferencePlaneID compas_timber actually emitted. Disagreement is a red node. Never correct it silently.
 - **C72. Read the BTLx back.** Every export is parsed and each processing is translated into carpenter words. Tests assert on those words, not only on numbers.
-- **C73. Independent verification.** The phase 1 gate is a viewer we didn't write. It must never quietly become "our own tests pass".
+- **C73. Independent verification.** The phase 1 gate is a viewer we didn't write. It must never quietly become "our own tests pass". The Lignocam BTL Web Viewer parses in the browser but **sends every part's size and processing parameters (gzipped JSON) to Lignocam's geometry server** (checked 2026-12-08, `docs/phase1/lignocam_check.js`). Fine for test fixtures; never for a client's job without their consent.
 - **C74. Nominal vs measured.** Every stock dimension is marked nominal or measured, and the lockfile shows which one each resolution used.
 - **C75. Pinned library versions.** A frame pins the library joint versions it uses. Editing a library joint never re-cuts a pinned frame; it shows a diff.
 - **C76. Mirror is a datum change.** Mirroring or reversing the drawing direction is tested as a datum change (phase 0.5 matrix), never assumed harmless.

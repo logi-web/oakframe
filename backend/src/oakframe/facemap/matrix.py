@@ -17,7 +17,7 @@ def word(words, v):
     return hits[0] if hits else f"? {tuple(round(c, 3) for c in v)}"
 
 
-def _match(part, members):
+def match_part(part, members):
     """The drawn member whose centreline this part lies on."""
     p = part.axis_point()
     hits = []
@@ -54,7 +54,7 @@ def run_case(case, **joint_kwargs):
     xml, normals = build_btlx(case.joint, case.members, **joint_kwargs)
     rows, seen = [], []
     for part in read(xml):
-        i = _match(part, case.members)
+        i = match_part(part, case.members)
         m = case.members[i]
         for rs in range(1, 7):  # the read-back's frame convention must agree with compas's own ref_sides
             assert max(abs(a - b) for a, b in zip(part.normal(rs), normals[i][rs - 1])) < 1e-6, (m.name, rs)

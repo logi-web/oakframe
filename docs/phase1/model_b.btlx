@@ -1,0 +1,148 @@
+<?xml version="1.0" ?>
+<BTLx xmlns="https://www.design2machine.com" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" Version="2.0.0" Language="en" xsi:schemaLocation="https://www.design2machine.com https://www.design2machine.com/btlx/btlx_2_0_0.xsd">
+   <FileHistory>
+      <InitialExportProgram CompanyName="Gramazio Kohler Research" ProgramName="COMPAS_Timber" ProgramVersion="" ComputerName="" UserName="" FileName="" Date="2000-01-01" Time="00:00:00" Comment=""/>
+   </FileHistory>
+   <Project Name="COMPAS Timber Project">
+      <Parts>
+         <Part SingleMemberNumber="0" AssemblyNumber="" OrderNumber="0" Designation="Beam" Annotation="Beam" Storey="" Group="" Package="" Material="" TimberGrade="" QualityGrade="" Count="1" Length="2550.020" Height="200.000" Width="200.000" Weight="0" ProcessingQuality="automatic" StoreyType="" ElementNumber="1" Layer="0" ModuleNumber="">
+            <Transformations>
+               <Transformation GUID="{00000000-0000-0000-0000-000000000001}">
+                  <Position>
+                     <ReferencePoint X="-100.000" Y="-100.000" Z="-0.010"/>
+                     <XVector X="0.000" Y="0.000" Z="1.000"/>
+                     <YVector X="1.000" Y="0.000" Z="0.000"/>
+                  </Position>
+               </Transformation>
+            </Transformations>
+            <GrainDirection X="1" Y="0" Z="0" Align="no"/>
+            <ReferenceSide Side="1" Align="no"/>
+            <Processings>
+               <Tenon Name="Tenon" Process="yes" Priority="0" ProcessID="0" ReferencePlaneID="3">
+                  <Orientation>end</Orientation>
+                  <StartX>2400.010</StartX>
+                  <StartY>100.000</StartY>
+                  <StartDepth>66.667</StartDepth>
+                  <Angle>90.000</Angle>
+                  <Inclination>90.000</Inclination>
+                  <Rotation>90.000</Rotation>
+                  <LengthLimitedTop>yes</LengthLimitedTop>
+                  <LengthLimitedBottom>yes</LengthLimitedBottom>
+                  <Length>66.667</Length>
+                  <Width>66.667</Width>
+                  <Height>150.000</Height>
+                  <Shape>square</Shape>
+                  <ShapeRadius>50.000</ShapeRadius>
+                  <Chamfer>no</Chamfer>
+               </Tenon>
+            </Processings>
+         </Part>
+         <Part SingleMemberNumber="1" AssemblyNumber="" OrderNumber="1" Designation="Beam" Annotation="Beam" Storey="" Group="" Package="" Material="" TimberGrade="" QualityGrade="" Count="1" Length="3100.000" Height="200.000" Width="200.000" Weight="0" ProcessingQuality="automatic" StoreyType="" ElementNumber="2" Layer="0" ModuleNumber="">
+            <Transformations>
+               <Transformation GUID="{00000000-0000-0000-0000-000000000002}">
+                  <Position>
+                     <ReferencePoint X="-100.000" Y="100.000" Z="2400.000"/>
+                     <XVector X="1.000" Y="0.000" Z="0.000"/>
+                     <YVector X="0.000" Y="0.000" Z="1.000"/>
+                  </Position>
+               </Transformation>
+            </Transformations>
+            <GrainDirection X="1" Y="0" Z="0" Align="no"/>
+            <ReferenceSide Side="1" Align="no"/>
+            <Processings>
+               <JackRafterCut Name="JackRafterCut" Process="yes" Priority="0" ProcessID="0" ReferencePlaneID="1">
+                  <Orientation>start</Orientation>
+                  <StartX>0.000</StartX>
+                  <StartY>0.000</StartY>
+                  <StartDepth>0.000</StartDepth>
+                  <Angle>90.000</Angle>
+                  <Inclination>90.000</Inclination>
+               </JackRafterCut>
+               <Lap Name="Lap" Process="yes" Priority="0" ProcessID="0" ReferencePlaneID="3">
+                  <Orientation>start</Orientation>
+                  <StartX>0.000</StartX>
+                  <StartY>0.000</StartY>
+                  <Angle>90.000</Angle>
+                  <Inclination>90.000</Inclination>
+                  <Slope>0.000</Slope>
+                  <Length>200.000</Length>
+                  <Width>200.000</Width>
+                  <Depth>100.000</Depth>
+                  <LeadAngleParallel>yes</LeadAngleParallel>
+                  <LeadAngle>90.000</LeadAngle>
+                  <LeadInclinationParallel>yes</LeadInclinationParallel>
+                  <LeadInclination>90.000</LeadInclination>
+                  <MachiningLimits FaceLimitedStart="no" FaceLimitedEnd="yes" FaceLimitedFront="no" FaceLimitedBack="no" FaceLimitedTop="no" FaceLimitedBottom="yes"/>
+               </Lap>
+               <Mortise Name="Mortise" Process="yes" Priority="0" ProcessID="0" ReferencePlaneID="1">
+                  <StartX>133.333</StartX>
+                  <StartY>100.000</StartY>
+                  <StartDepth>0.000</StartDepth>
+                  <Angle>180.000</Angle>
+                  <Slope>90.000</Slope>
+                  <LengthLimitedTop>yes</LengthLimitedTop>
+                  <LengthLimitedBottom>yes</LengthLimitedBottom>
+                  <Length>66.667</Length>
+                  <Width>66.667</Width>
+                  <Depth>100.000</Depth>
+                  <Shape>square</Shape>
+                  <ShapeRadius>50.000</ShapeRadius>
+               </Mortise>
+            </Processings>
+         </Part>
+         <Part SingleMemberNumber="2" AssemblyNumber="" OrderNumber="2" Designation="Beam" Annotation="Beam" Storey="" Group="" Package="" Material="" TimberGrade="" QualityGrade="" Count="1" Length="3100.000" Height="200.000" Width="200.000" Weight="0" ProcessingQuality="automatic" StoreyType="" ElementNumber="3" Layer="0" ModuleNumber="">
+            <Transformations>
+               <Transformation GUID="{00000000-0000-0000-0000-000000000003}">
+                  <Position>
+                     <ReferencePoint X="-100.000" Y="-100.000" Z="2400.000"/>
+                     <XVector X="0.000" Y="1.000" Z="0.000"/>
+                     <YVector X="0.000" Y="0.000" Z="1.000"/>
+                  </Position>
+               </Transformation>
+            </Transformations>
+            <GrainDirection X="1" Y="0" Z="0" Align="no"/>
+            <ReferenceSide Side="1" Align="no"/>
+            <Processings>
+               <JackRafterCut Name="JackRafterCut" Process="yes" Priority="0" ProcessID="0" ReferencePlaneID="1">
+                  <Orientation>start</Orientation>
+                  <StartX>0.000</StartX>
+                  <StartY>0.000</StartY>
+                  <StartDepth>0.000</StartDepth>
+                  <Angle>90.000</Angle>
+                  <Inclination>90.000</Inclination>
+               </JackRafterCut>
+               <Lap Name="Lap" Process="yes" Priority="0" ProcessID="0" ReferencePlaneID="1">
+                  <Orientation>start</Orientation>
+                  <StartX>0.000</StartX>
+                  <StartY>0.000</StartY>
+                  <Angle>90.000</Angle>
+                  <Inclination>90.000</Inclination>
+                  <Slope>0.000</Slope>
+                  <Length>200.000</Length>
+                  <Width>200.000</Width>
+                  <Depth>100.000</Depth>
+                  <LeadAngleParallel>yes</LeadAngleParallel>
+                  <LeadAngle>90.000</LeadAngle>
+                  <LeadInclinationParallel>yes</LeadInclinationParallel>
+                  <LeadInclination>90.000</LeadInclination>
+                  <MachiningLimits FaceLimitedStart="no" FaceLimitedEnd="yes" FaceLimitedFront="no" FaceLimitedBack="no" FaceLimitedTop="no" FaceLimitedBottom="yes"/>
+               </Lap>
+               <Mortise Name="Mortise" Process="yes" Priority="0" ProcessID="0" ReferencePlaneID="1">
+                  <StartX>100.000</StartX>
+                  <StartY>133.333</StartY>
+                  <StartDepth>100.000</StartDepth>
+                  <Angle>-90.000</Angle>
+                  <Slope>90.000</Slope>
+                  <LengthLimitedTop>yes</LengthLimitedTop>
+                  <LengthLimitedBottom>yes</LengthLimitedBottom>
+                  <Length>66.667</Length>
+                  <Width>66.667</Width>
+                  <Depth>50.000</Depth>
+                  <Shape>square</Shape>
+                  <ShapeRadius>50.000</ShapeRadius>
+               </Mortise>
+            </Processings>
+         </Part>
+      </Parts>
+   </Project>
+</BTLx>
