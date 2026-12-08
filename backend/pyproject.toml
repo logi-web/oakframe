@@ -8,10 +8,12 @@ dependencies = [
     "compas_model==0.9.2",
     "compas_timber==3.0.2",
     "lxml>=6.1,<7",
+    "fastapi==0.165.2",
+    "uvicorn==0.56.0",
 ]
 
 [project.optional-dependencies]
-test = ["pytest>=9,<10"]
+test = ["pytest>=9,<10", "httpx2==2.18.1"]  # FastAPI TestClient (starlette 1.10 deprecates httpx)
 
 [build-system]
 requires = ["setuptools>=68"]

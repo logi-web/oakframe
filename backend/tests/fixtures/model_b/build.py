@@ -28,3 +28,10 @@ def build(post_down=False, b1_rev=False, b2_rev=False, b1_size=(200, 200), b2_si
     if errors:
         raise RuntimeError(errors)
     return model, {"P1": p1, "B1": b1, "B2": b2}
+
+
+# the two wall planes, seen from outside the building (the building sits in +X, +Y): FIXTURE ONLY until Frame2D exists
+FRAMES = {
+    "wall X": {"origin": [0, 0, 0], "xaxis": [1, 0, 0], "yaxis": [0, 0, 1]},
+    "wall Y": {"origin": [0, 0, 0], "xaxis": [0, -1, 0], "yaxis": [0, 0, 1]},
+}

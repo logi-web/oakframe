@@ -9,3 +9,4 @@ node_modules/
 .claude/settings.local.json
 *.egg-info/
 .pytest_cache/
+dist/
