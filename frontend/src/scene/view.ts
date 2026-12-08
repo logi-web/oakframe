@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import type { Frame, Member } from "../api/scene";
+import { overlayObject } from "./overlay";
 
 THREE.Object3D.DEFAULT_UP.set(0, 0, 1); // model space is Z-up, mm
 
@@ -31,6 +32,7 @@ export class View {
   private camera: THREE.Camera;
   private controls: OrbitControls;
   private box = new THREE.Box3();
+  private overlay = new THREE.Group();
 
   constructor(container: HTMLElement) {
     this.renderer.setPixelRatio(window.devicePixelRatio);
@@ -49,10 +51,18 @@ export class View {
   setMembers(members: Member[]) {
     for (const m of members) this.scene.add(memberObject(m));
     this.box.setFromObject(this.scene);
+    this.overlay = overlayObject(members);
+    this.overlay.visible = false;
+    this.scene.add(this.overlay);
     const size = this.box.getSize(new THREE.Vector3());
     const grid = new THREE.GridHelper(Math.ceil(Math.max(size.x, size.y) * 2 / 1000) * 1000, 20, 0xb5a789, 0xd8cfbb);
     grid.rotation.x = Math.PI / 2; // GridHelper lies in XZ; the framing floor is XY
     this.scene.add(grid);
+  }
+
+  /** Show or hide the BTLx reference sides. */
+  showOverlay(on: boolean) {
+    this.overlay.visible = on;
   }
 
   /** Orbit view of the whole frame. */

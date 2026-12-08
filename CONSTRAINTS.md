@@ -59,6 +59,7 @@ and its output is reviewed as geometry (render plus section), not as a text diff
 - **C43.** Faces are stored as **carpenter words** (or world directions), never as RS numbers. An RS number is an export-time output, checked by read-back. Phase 0.5 F0: drawing direction moves the post's tenon between RS1 and RS3 while the word stays the same.
 - **C44.** Never rely on a stock joint's default side choice where carpentry has a preference. Set it from intent (e.g. `flip_lap_side` from the carpenter's chosen top plate), then verify by read-back. Top plate at a lapped corner, in order: (1) the carpenter's override stored with the joint, (2) default: the plate on the longer wall, or on the front wall when both are the same length, (3) never drawing direction (decided 2026-12-08). Phase 0.5 F1: `LLapJoint` picks top/bottom from drawing direction.
 - **C79.** The viewport draws the kernel's cut solid (shims installed), never a nominal box or a separate display model. A test asserts each display mesh encloses the solid's volume. A member with anything in `debug_info` is drawn red and named (C40). Elevations are orthographic, square to the frame plane, and cannot rotate.
+- **C80.** The reference-side overlay is read from the exported BTLx (read-back plus the spec's part frame), never from compas `ref_sides`. A test asserts which face carries each Model B processing.
 
 ## Determinism
 

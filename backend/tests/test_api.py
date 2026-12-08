@@ -10,8 +10,8 @@ from oakframe.kernel.mesh import member_mesh
 
 @pytest.fixture(scope="module")
 def scene():
-    _, members = build()
-    return members, TestClient(create_app(members, FRAMES)).get("/api/scene").json()
+    model, members = build()
+    return members, TestClient(create_app(model, members, FRAMES)).get("/api/scene").json()
 
 
 def test_scene_has_every_member_and_frame(scene):
@@ -42,3 +42,21 @@ def test_a_cut_that_fails_is_reported(monkeypatch):
     _, members = build()
     assert member_mesh(members["B1"])["failures"]
     assert not member_mesh(members["P1"])["failures"]  # the post has no mortise
+
+
+def test_overlay_puts_each_processing_on_the_right_face(scene):
+    """Read from the exported BTLx: the lap is cut from B1's top and B2's bed, both mortises enter from the bed,
+    and the tenon is on a side face of the post (phase 0.5 table, B2 on top)."""
+    _, s = scene
+    down, up = [0, 0, -1], [0, 0, 1]
+    want = {("B1", "Lap"): up, ("B2", "Lap"): down, ("B1", "Mortise"): down, ("B2", "Mortise"): down}
+    seen = {}
+    for m in s["members"]:
+        o = m["overlay"]
+        assert sorted(x["rs"] for x in o["sides"]) == [1, 2, 3, 4, 5, 6]
+        for side in o["sides"]:
+            for p in side["processings"]:
+                seen[(m["name"], p)] = [round(c, 6) + 0.0 for c in side["normal"]]
+    for k, n in want.items():
+        assert seen[k] == n, k
+    assert seen[("P1", "Tenon")][2] == 0  # a side face, not the head

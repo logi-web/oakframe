@@ -10,4 +10,4 @@ from fixtures.model_b.build import FRAMES, build  # noqa: E402
 
 from oakframe.api.app import create_app  # noqa: E402
 
-uvicorn.run(create_app(build()[1], FRAMES), host="127.0.0.1", port=8000)
+uvicorn.run(create_app(*build(), FRAMES), host="127.0.0.1", port=8000)

@@ -21,9 +21,15 @@ def build_btlx(joint_name, members, **joint_kwargs):
     errors = model.process_joinery()
     if errors:
         raise RuntimeError(f"joinery errors: {[str(e) for e in errors]}")
-    writer = BTLxWriter()
-    xml = writer.model_to_xml(model)  # before any geometry is computed (C31)
-    if writer.errors:
-        raise RuntimeError(f"writer errors (C30): {writer.errors}")
+    xml = write_btlx(model)
     normals = {i: [tuple(f.normal) for f in b.ref_sides] for i, b in enumerate(beams)}
     return xml, normals
+
+
+def write_btlx(model):
+    """BTLx of the whole model. Call before any geometry is computed (C31); fails on any writer error (C30)."""
+    writer = BTLxWriter()
+    xml = writer.model_to_xml(model)
+    if writer.errors:
+        raise RuntimeError(f"writer errors (C30): {writer.errors}")
+    return xml
