@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { addEdge, changeEdge, deleteEdge, fetchScene, moveNode, setBrace, type Lock, type Member, type Scene, type TimberType } from "./api/scene";
+import { addEdge, changeEdge, deleteEdge, fetchScene, moveNode, setBrace, type Lock, type Member, type Vec3, type Scene, type TimberType } from "./api/scene";
 import { Editor, type Tool } from "./modes/frame/editor";
 import { View } from "./scene/view";
 
@@ -60,7 +60,8 @@ function numberBox(parent: HTMLElement, value: number, name: string, commit: (v:
   i.type = "number";
   i.value = String(Math.round(value * 10) / 10);
   i.setAttribute("aria-label", name);
-  i.onchange = () => { const v = i.valueAsNumber; if (Number.isFinite(v) && v !== value) commit(v); };
+  // save on leaving the box or Enter only: `change` also fires on every spinner click and wheel tick
+  i.onblur = () => { const v = i.valueAsNumber; if (Number.isFinite(v) && v !== value) commit(v); };
   i.onkeydown = (e) => { if (e.key === "Enter") i.blur(); };
   parent.appendChild(i);
   return i;
@@ -75,6 +76,8 @@ function row(text = "") {
 }
 
 function fillPanel(m: Member | undefined) {
+  // the panel is rebuilt after every save: keep the box the carpenter tabbed into
+  const focused = (document.activeElement as HTMLElement | null)?.getAttribute("aria-label");
   panel.replaceChildren();
   panel.hidden = !m;
   if (!m) return;
@@ -110,6 +113,7 @@ function fillPanel(m: Member | undefined) {
     }
     row(`Type one value: the locked one stays, the other follows.`).className = "note";
   }
+  if (focused) panel.querySelector<HTMLInputElement>(`input[aria-label="${focused}"]`)?.focus();
   el(row(), "Delete", () => { editor.select(null); attempt(() => deleteEdge(m.id)); }, "Delete this timber (or press Delete)");
 }
 
@@ -128,26 +132,50 @@ function setTool(t: Tool, b: HTMLElement) {
   editor.setTool(t);
 }
 const toolButtons = [
-  el(tools, "Select", () => setTool("select", toolButtons[0]), "Click a timber; drag nodes in a wall view"),
-  el(tools, "Draw timber", () => setTool("draw", toolButtons[1]), "In a wall view: click the start, then the end; nodes and timbers snap"),
+  el(tools, "Select", () => setTool("select", toolButtons[0]), "Click a timber; drag nodes in a flat view"),
+  el(tools, "Draw timber", () => setTool("draw", toolButtons[1]), "In a flat view (Front, Top, …): click the start, then the end; nodes and timbers snap"),
 ];
 press(toolButtons, toolButtons[0]);
 
-function viewButton(label: string, open: () => void) {
-  const b = el(nav, label, () => {
+// The six standard drawing views, as in a CAD orientation panel: each is a plane, seen square on, with its x and y
+// axes on screen. Its depth starts at the origin and moves to whatever node or timber is clicked first (editor setDepth).
+const Z: Vec3 = [0, 0, 1];
+const STANDARD: [string, Vec3, Vec3, string][] = [
+  ["Front", [1, 0, 0], Z, "front"], ["Back", [-1, 0, 0], Z, "back"],
+  ["Left", [0, -1, 0], Z, "left"], ["Right", [0, 1, 0], Z, "right"],
+  ["Top", [1, 0, 0], [0, 1, 0], "top"], ["Bottom", [1, 0, 0], [0, -1, 0], "bottom"],
+];
+
+// a wire cube with the viewed face shaded (20 px box: front square, back square up and right)
+const FACES: Record<string, string> = {
+  front: "2,7 13,7 13,18 2,18", back: "7,2 18,2 18,13 7,13", top: "2,7 13,7 18,2 7,2",
+  bottom: "2,18 13,18 18,13 7,13", left: "2,7 7,2 7,13 2,18", right: "13,7 18,2 18,13 13,18",
+};
+function cubeIcon(face: string): string {
+  const edges = Object.values(FACES).map((f) => `<polygon points="${f}"/>`).join("");
+  return `<svg width="22" height="22" viewBox="0 0 20 20" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1">${edges}</g>`
+    + `<polygon points="${FACES[face]}" fill="#4a90d9" fill-opacity="0.75" stroke="currentColor"/></svg>`;
+}
+
+function viewButton(label: string, open: () => void, icon = "") {
+  const b = el(nav, icon ? "" : label, () => {
     press(nav.querySelectorAll("[data-view]"), b);
     open();
     editor.setTool(editor.tool);
     editor.refresh();
   });
   b.dataset.view = "";
+  if (icon) { b.innerHTML = icon; b.title = b.ariaLabel = `${label} view`; b.className = "icon"; }
   return b;
 }
 
 fetchScene().then((s) => {
   show(s);
-  viewButton("3D", () => view.perspective()).click();
-  for (const f of s.frames) viewButton(f.name, () => view.elevation(f));
+  for (const [name, xaxis, yaxis, face] of STANDARD)
+    viewButton(name, () => view.elevation({ name, origin: [0, 0, 0], xaxis, yaxis }), cubeIcon(face));
+  const iso = viewButton("3D", () => view.perspective());
+  iso.title = "3D view: drag to turn, wheel to zoom";
+  iso.click();
   const rs = el(nav, "Reference sides", () => {
     const on = rs.getAttribute("aria-pressed") !== "true";
     rs.setAttribute("aria-pressed", String(on));

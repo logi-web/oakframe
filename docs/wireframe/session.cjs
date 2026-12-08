@@ -13,10 +13,11 @@ const { chromium } = require('playwright');
   const click = async (xyz) => { const [x, y] = await at(xyz); await p.mouse.move(x, y, { steps: 3 }); await p.mouse.click(x, y); await p.waitForTimeout(250); };
   const settle = () => p.waitForResponse(r => r.url().includes('/api/') && r.request().method() !== 'GET').then(() => p.waitForTimeout(400));
   const shot = async (n) => { await p.waitForTimeout(300); await p.screenshot({ path: `${out}/${n}.png` }); console.log(n, '|', await p.textContent('#status'), '|', (await p.textContent('#panel')).replace(/\s+/g, ' ')); };
-  const button = (t) => p.click(`button:text-is("${t}")`);
+  const button = (t) => p.click(`button:text-is("${t}"), button[aria-label="${t} view"]`);
   const type = async (name, v) => { const r = settle(); await p.fill(`#panel input[aria-label^="${name}"]`, String(v)); await p.press(`#panel input[aria-label^="${name}"]`, 'Enter'); await r; };
 
-  await button('wall X'); await p.waitForTimeout(400);
+  await shot('0_views_toolbar');
+  await button('Front'); await p.waitForTimeout(400);
   await shot('1_wireframe');
   await button('Draw timber');
   await click([0, 0, 1900]);                    // on P1, 600 below the corner N1
@@ -34,7 +35,13 @@ const { chromium } = require('playwright');
   await click([0, 0, 1000]);                    // P1
   await type('thickness', 250);
   await shot('6_P1_thickness_250');
-  await button('3D'); await p.waitForTimeout(400); await shot('7_3D');
+  await button('Top'); await p.waitForTimeout(400);
+  await button('Draw timber');
+  await click([3000, 0, 2500]);                 // N3, the end of B1: sets the plane at the plates' height
+  r = settle(); await click([0, 3000, 2500]); await r;   // N4, the end of B2: a tie across the corner
+  await button('Select');
+  await shot('7_top_tie_N3_N4');
+  await button('3D'); await p.waitForTimeout(400); await shot('8_3D');
   console.log('errors:', JSON.stringify(errs));
   await b.close();
 })();

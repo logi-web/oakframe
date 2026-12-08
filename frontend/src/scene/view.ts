@@ -164,6 +164,7 @@ export class View {
     cam.position.copy(c).add(new THREE.Vector3(-1.6, -2.2, 1.2).multiplyScalar(r));
     this.frame = null;
     this.floor.visible = true;
+    dispose(this.wallGrid);
     this.wallGrid.clear();
     this.use(cam, c, true);
   }
@@ -180,6 +181,7 @@ export class View {
     cam.position.copy(c).addScaledVector(n, r * 2);
     this.frame = f;
     this.floor.visible = false;
+    dispose(this.wallGrid);
     this.wallGrid.clear();
     // the framing floor of this wall: 250 mm squares in its plane, drawn faintly behind the timbers
     const size = Math.ceil(r * 3 / 1000) * 1000;

@@ -31,7 +31,7 @@ export function fitLabels(root: THREE.Object3D, cam: THREE.PerspectiveCamera | T
     if (!px || !(o instanceof THREE.Sprite)) return;
     const perPx = cam instanceof THREE.OrthographicCamera
       ? (cam.top - cam.bottom) / cam.zoom / heightPx
-      : 2 * Math.tan(THREE.MathUtils.degToRad(cam.fov / 2)) * o.getWorldPosition(new THREE.Vector3()).distanceTo(cam.position) / heightPx;
+      : 2 * Math.tan(THREE.MathUtils.degToRad(cam.fov / 2)) * -o.getWorldPosition(new THREE.Vector3()).applyMatrix4(cam.matrixWorldInverse).z / heightPx;
     o.scale.set(px[0] * perPx, px[1] * perPx, 1);
   });
 }

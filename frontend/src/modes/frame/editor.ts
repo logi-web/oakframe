@@ -27,7 +27,7 @@ interface Snap { end: End; p: THREE.Vector3; to: string }
 const v3 = (p: Vec3) => new THREE.Vector3(...p);
 const mm = (p: THREE.Vector3): Vec3 => [Math.round(p.x * 10) / 10, Math.round(p.y * 10) / 10, Math.round(p.z * 10) / 10];
 
-/** Draw timbers between nodes in a wall elevation, drag nodes, select and delete anywhere. */
+/** Draw timbers between nodes in a flat view, drag nodes, select and delete anywhere. */
 export class Editor {
   tool: Tool = "select";
   selection: string | null = null;
@@ -46,7 +46,7 @@ export class Editor {
   setTool(t: Tool) {
     this.tool = t;
     this.cancel();
-    if (t === "draw") this.host.say(this.host.view.frame ? "Click a node, a timber or the grid where the timber starts." : "Open a wall to draw in it.");
+    if (t === "draw") this.host.say(this.host.view.frame ? "Click a node, a timber or the grid where the timber starts: that sets the drawing plane." : "Pick a flat view (Front, Top, …) to draw in it.");
   }
 
   select(id: string | null) {
@@ -77,7 +77,27 @@ export class Editor {
     return this.host.scene().nodes.find((n) => n.id === id);
   }
 
-  /** True when a world point lies on the wall being viewed (within 1 mm). */
+  /** Before a timber is started or a node grabbed, anything facing this view snaps, whatever its depth; the point it
+   * snaps to then sets the depth of the drawing plane (see `setDepth`). */
+  private free(): boolean {
+    return !this.start && !this.drag;
+  }
+
+  /** Move the drawing plane, keeping its direction, so it passes through p. */
+  private setDepth(p: THREE.Vector3) {
+    const f = this.host.view.frame;
+    if (f) this.host.view.frame = { ...f, origin: mm(p) };
+  }
+
+  /** True when a timber runs square to the view direction, so it can be drawn on in this view. */
+  private facing(a: THREE.Vector3, b: THREE.Vector3): boolean {
+    const f = this.host.view.frame;
+    if (!f) return false;
+    const n = new THREE.Vector3().crossVectors(v3(f.xaxis), v3(f.yaxis)).normalize();
+    return Math.abs(b.clone().sub(a).normalize().dot(n)) < 1e-6;
+  }
+
+  /** True when a world point lies on the drawing plane (within 1 mm). */
   private onPlane(p: THREE.Vector3): boolean {
     const f = this.host.view.frame;
     if (!f) return false;
@@ -85,36 +105,46 @@ export class Editor {
     return Math.abs(p.clone().sub(v3(f.origin)).dot(n)) < 1;
   }
 
-  /** The node on this wall nearest the pointer on screen, if one is within reach. */
-  private nodeAt(e: PointerEvent, skip: string | null = null): Node | null {
+  /** The node nearest the pointer on screen, if one is within reach. */
+  private nodeAt(e: PointerEvent): Node | null {
     const mouse = new THREE.Vector2(e.clientX, e.clientY);
-    let best: Node | null = null, bestD = SNAP_PX;
+    let best: Node | null = null, bestD = SNAP_PX, bestZ = Infinity;
     for (const n of this.host.scene().nodes) {
-      if (n.id === skip || !this.onPlane(v3(n.point))) continue;
+      if (!this.free() && !this.onPlane(v3(n.point))) continue;
       const d = this.host.view.toScreen(v3(n.point)).distanceTo(mouse);
-      if (d < bestD) { best = n; bestD = d; }
+      const z = v3(n.point).project(this.host.view.camera).z; // nodes stacked on screen (a post seen from above): nearest wins
+      if (d < bestD - 1 || (d < bestD + 1 && d < SNAP_PX && z < bestZ)) { best = n; bestD = d; bestZ = z; }
     }
     return best;
   }
 
-  /** The pointer on the wall, snapped to a node, else onto a timber's centreline, else to the grid. */
+  /** The pointer on the drawing plane, snapped to a node, else onto a timber's centreline, else to the grid. */
   private snapped(e: PointerEvent): Snap | null {
     const view = this.host.view, f = view.frame, raw = view.planePoint(e);
     if (!f || !raw) return null;
-    const n = this.nodeAt(e, this.drag);
+    // a dragged node doesn't snap onto another: the backend moves it, it never merges two nodes
+    const n = this.drag ? null : this.nodeAt(e);
     if (n) return { end: { node: n.id }, p: v3(n.point), to: n.name };
     const mouse = new THREE.Vector2(e.clientX, e.clientY);
+    let best: Snap | null = null, bestD = SNAP_PX;
     for (const m of this.host.scene().members) {
       const a = v3(m.start), b = v3(m.end);
-      if (!this.onPlane(a) || !this.onPlane(b)) continue;
+      if (!this.facing(a, b) || (!this.free() && !this.onPlane(a))) continue;
       // the grid point along the centreline nearest the pointer, measured from the timber's start
       const dir = b.clone().sub(a).normalize();
       const along = Math.round(raw.clone().sub(a).dot(dir) / GRID) * GRID;
       if (along <= 0 || along >= m.length) continue;
       const q = a.clone().addScaledVector(dir, along);
       const onLine = new THREE.Line3(a, b).closestPointToPoint(raw, true, new THREE.Vector3());
-      if (view.toScreen(onLine).distanceTo(mouse) < SNAP_PX) return { end: { on: m.id, point: mm(q) }, p: q, to: `${m.name}, ${along} mm along` };
+      const d = view.toScreen(onLine).distanceTo(mouse);
+      if (d >= bestD) continue;
+      bestD = d;
+      // grid rounding can land on a node already on this timber: use it, so the new timber shares it
+      const there = this.drag ? undefined : this.host.scene().nodes.find((k) => v3(k.point).distanceTo(q) < 0.5);
+      best = there ? { end: { node: there.id }, p: v3(there.point), to: there.name }
+        : { end: { on: m.id, point: mm(q) }, p: q, to: `${m.name}, ${along} mm along` };
     }
+    if (best) return best;
     const o = v3(f.origin), x = v3(f.xaxis).normalize(), y = v3(f.yaxis).normalize();
     const rel = raw.clone().sub(o);
     const u = Math.round(rel.dot(x) / GRID) * GRID, v = Math.round(rel.dot(y) / GRID) * GRID;
@@ -128,6 +158,7 @@ export class Editor {
     if (this.tool !== "select" || !this.host.view.frame) return;
     const n = this.nodeAt(e);
     if (!n) return;
+    this.setDepth(v3(n.point));
     this.drag = n.id;
     this.host.view.controls.enabled = false; // the press moves the node, not the view
     this.host.view.renderer.domElement.setPointerCapture(e.pointerId); // released off the canvas still ends it
@@ -162,8 +193,9 @@ export class Editor {
     if (!click) return; // that was a pan or an orbit
     if (this.tool === "select") return this.select(this.host.view.pick(e));
     const s = this.snapped(e);
-    if (!s) return this.host.say("Open a wall to draw in it.");
+    if (!s) return this.host.say("Pick a flat view (Front, Top, …) to draw in it.");
     if (!this.start) {
+      this.setDepth(s.p);
       this.start = s;
       this.host.say(`Started at ${s.to}. Click where it ends. Esc to stop.`);
       return;
@@ -206,7 +238,7 @@ export class Editor {
     if (!m) return;
     const a = v3(m.start), b = v3(m.end);
     view.marks.add(label(`${Math.round(m.length)}`, a.clone().lerp(b, 0.5), "#1d3f8f", 13));
-    if (this.onPlane(a) && this.onPlane(b)) view.marks.add(points([a, b], INK, 14), points([a, b], 0xffffff, 8));
+    if (this.facing(a, b)) view.marks.add(points([a, b], INK, 14), points([a, b], 0xffffff, 8));
     const so = m.brace && this.setout(m);
     if (!so) return;
     // label anchors (sprite centre): drop left of the post, run above the beam, angle under the beam beside the run node,
