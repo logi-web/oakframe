@@ -42,14 +42,14 @@ def panel(ax, flip):
                                              facecolors=col, edgecolors="#00000040", linewidths=0.3))
     ax.set_xlim(-300, 1200); ax.set_ylim(-300, 1200); ax.set_zlim(2100, 3600)
     ax.set_box_aspect((1, 1, 1)); ax.view_init(elev=24, azim=-125); ax.set_axis_off()
-    head = ("FIX: same drawing, kernel sets flip_lap_side=True" if flip else "FAILING: compas default (flip_lap_side=False)")
-    ax.set_title(f"{head}\n{upper} ends up on top, lifted {LIFT} mm to show it", color="green" if ok else "#c0201a", fontsize=12)
+    head = ("Carpenter chose B2 on top: our code sets flip_lap_side=True" if flip else "compas default: the drawing direction chose")
+    ax.set_title(f"{head}\n{upper} ends up on top, lifted {LIFT} mm to show it", fontsize=12)
     ax.text2D(0.02, 0.02,
               f"Read back from the BTLx:\n"
-              f"  B1 lap on its {lap['B1'].face} (RS{lap['B1'].rs})   spec: top\n"
-              f"  B2 lap on its {lap['B2'].face} (RS{lap['B2'].rs})   spec: bed\n"
-              f"  {'PASS' if ok else 'FAIL'}: B1 must be the lower plate",
-              transform=ax.transAxes, family="monospace", fontsize=9, color="green" if ok else "#c0201a")
+              f"  B1 lap on its {lap['B1'].face} (RS{lap['B1'].rs})\n"
+              f"  B2 lap on its {lap['B2'].face} (RS{lap['B2'].rs})\n"
+              f"  {'matches' if ok else 'does not match'} the chosen top plate (B2)",
+              transform=ax.transAxes, family="monospace", fontsize=9)
 
 fig = plt.figure(figsize=(19, 8.5))
 gs = fig.add_gridspec(1, 3, width_ratios=[0.6, 1, 1])
@@ -65,6 +65,6 @@ pl.set_aspect("equal"); pl.set_xlim(-350, 1300); pl.set_ylim(-350, 1300); pl.gri
 pl.set_title("How the plates were drawn (plan)\nB1 toward the corner, B2 away from it", fontsize=12)
 panel(fig.add_subplot(gs[1], projection="3d"), False)
 panel(fig.add_subplot(gs[2], projection="3d"), True)
-fig.suptitle("One of the 16 failing lap cases: near corner, post up. light = B1 (wall X, should be lower), dark = B2 (wall Y, should be upper)", fontsize=13)
+fig.suptitle("One of the 16 failing lap cases: near corner, post up. Both are valid joints; what matters is who chose. light = B1 (wall X), dark = B2 (wall Y)", fontsize=13)
 fig.subplots_adjust(top=0.86, left=0.03, right=0.99, wspace=0.05)
 fig.savefig(sys.argv[1], dpi=110)

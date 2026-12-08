@@ -52,11 +52,12 @@ member (`mortise_tenon.py:126-135`, `utilities.py:19-61`), not by RS number. **C
 faces, the face checksum and the lockfile store words (or world directions). An RS number is an
 export-time output only. Added as C43 (and C44 for F1).
 
-**F1: the corner lap's top/bottom follows drawing direction (defect).** `LapJoint._get_beam_ref_side_index`
+**F1: the corner lap's top/bottom follows drawing direction (defect).** Both results are valid joints;
+the defect is that the carpenter can't choose between them. `LapJoint._get_beam_ref_side_index`
 (`lap_joint.py:92-103`) takes `beam_a.direction × beam_b.direction` when the centrelines intersect (the
 offset vector is zero, so the flip never applies). Reversing either plate swaps which plate gets lapped
-from the top. The post's direction has no effect. The pattern is exact: at the near corner B1 is
-correctly lower when both plates are drawn the same way relative to the corner, and at the far corner
+from the top. The post's direction has no effect. The pattern is exact: at the near corner B2 ends up on
+top when both plates are drawn the same way relative to the corner, and at the far corner
 when they are drawn opposite ways. Confirmed in solids, not just in the XML: in a 200×200 corner square
 of B1, material is left only in the lower half when the read-back says "top", and the other way round
 (probe of 12 builds).
@@ -66,7 +67,7 @@ of B1, material is left only in the lower half when the read-back says "top", an
   stored with the joint. Our code sets `flip_lap_side` from that choice and the read-back verifies it.
   Both compas results are sound laps; the defect is that compas chose by drawing direction rather than
   by the carpenter's choice. The spec's "B2 on top" is the Model B fixture's choice.
-  Picture: `evidence/lap_fail_and_fix.png` (script `render_lap_fail_and_fix.py`).
+  Pictures: `evidence/lap_fail_and_fix.png`, `evidence/lap_all_drawings.png` (scripts `render_lap_*.py`).
 - Canary test: `test_known_defect_lap_side_follows_drawing_direction` pins the exact pattern and fails
   if compas changes it.
 - Feasibility test: `test_flip_lap_side_reaches_spec_in_every_drawing`.
