@@ -74,7 +74,8 @@ Open, recorded rather than fixed:
 - **Lap end limits vary with drawing direction** (finding 6): the same lap comes out with different `FaceLimited*` flags,
   which should be equivalent. How the Hundegger treats them is unverified: one for the softwood test (C78).
 
-## Proposed golden file
+## Golden file
 
-`docs/phase1/model_b.btlx` (canonical form). Once you've looked at the sections and the viewer and say it's right, it moves to
-`backend/tests/fixtures/model_b/model_b.btlx` with a golden test and a regeneration tool. The commit will say you confirmed it.
+`backend/tests/fixtures/model_b/model_b.btlx` (canonical form), checked by `backend/tests/test_golden.py`. The user looked
+at the sections and the Lignocam view and confirmed the corner on 2026-12-08. `backend/tools/regen_golden.py` rewrites it
+and prints the diff: human-run only, after the new geometry has been looked at (C0).
