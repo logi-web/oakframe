@@ -67,7 +67,7 @@ Status: **V** = verified against the installed source or the spec PDF (citation 
 | Term | Meaning |
 |---|---|
 | `B1`, `B2` | The two wall plates of the corner joint, lapped to each other (`plate_x`, `plate_y` in the phase 0 spike). In the Model B fixture B2 sits on top. |
-| Top plate (of a lapped corner) | The plate that sits on top, lapped from below. **Default: the plate on the longer wall sits on top** (wall length, not the length of one plate piece). **The carpenter can override it per corner**, stored with the joint. Never inferred from drawing direction (decided 2026-12-08). Open: tie-break for walls of equal length (U). Code: `top_plate`, which the kernel turns into `LLapJoint(flip_lap_side=…)`. |
+| Top plate (of a lapped corner) | The plate that sits on top, lapped from below. **Default: the plate on the longer wall sits on top** (wall length, not the length of one plate piece). **The carpenter can override it per corner**, stored with the joint. Never inferred from drawing direction (decided 2026-12-08). Equal-length walls: the front wall's plate goes on top (needs the building datum to mark which wall is the front). Code: `top_plate`, which the kernel turns into `LLapJoint(flip_lap_side=…)`. |
 | `P1` | The corner post, tenoned up into the plates. |
 | Corner post tenon through lap | Library joint: P1's tenon passes up through B1's half of the lap and into B2's half. **The normal form**, and Model B's fixture. Tenon typically small and square in section. |
 | Corner post tenon into lower plate | Library joint: P1's tenon enters B1 only and stops at the lap line. A different joint, chosen by the carpenter. |
