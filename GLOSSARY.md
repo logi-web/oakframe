@@ -66,7 +66,8 @@ Status: **V** = verified against the installed source or the spec PDF (citation 
 
 | Term | Meaning |
 |---|---|
-| `B1`, `B2` | The two wall plates of the corner joint, lapped to each other (`plate_x`, `plate_y` in the phase 0 spike). |
+| `B1`, `B2` | The two wall plates of the corner joint, lapped to each other (`plate_x`, `plate_y` in the phase 0 spike). In the Model B fixture B2 sits on top. |
+| Top plate (of a lapped corner) | The plate that sits on top, lapped from below. **The carpenter's choice per corner**, stored with the joint, never inferred from drawing direction. Code: `top_plate`, which the kernel turns into `LLapJoint(flip_lap_side=…)`. |
 | `P1` | The corner post, tenoned up into the plates. |
 | Corner post tenon through lap | Library joint: P1's tenon passes up through B1's half of the lap and into B2's half. **The normal form**, and Model B's fixture. Tenon typically small and square in section. |
 | Corner post tenon into lower plate | Library joint: P1's tenon enters B1 only and stops at the lap line. A different joint, chosen by the carpenter. |

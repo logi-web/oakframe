@@ -47,10 +47,13 @@ def test_known_defect_lap_side_follows_drawing_direction(case):
 
 
 @pytest.mark.parametrize("case", LAPS, ids=lambda c: c.name)
-def test_flip_lap_side_reaches_spec_in_every_drawing(case):
-    """Face-by-convention is possible: one of the two flip settings always gives the spec's lap."""
+def test_either_top_plate_reachable_in_every_drawing(case):
+    """The carpenter chooses the top plate (decided 2026-12-08), so both choices must be reachable
+    through flip_lap_side whichever way the plates were drawn. The spec's (B2 on top) is one of them."""
     want = {e.member: (e.face, e.at) for e in case.expect if e.processing == "Lap"}
-    assert any(_lap_faces(run_case(case, flip_lap_side=f)[0]) == want for f in (False, True))
+    other = {"B1": ("bed", "corner end"), "B2": ("top", "corner end")}
+    got = [_lap_faces(run_case(case, flip_lap_side=f)[0]) for f in (False, True)]
+    assert want in got and other in got
 
 
 def test_every_export_is_xsd_valid():

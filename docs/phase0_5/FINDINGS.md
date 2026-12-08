@@ -60,8 +60,13 @@ correctly lower when both plates are drawn the same way relative to the corner, 
 when they are drawn opposite ways. Confirmed in solids, not just in the XML: in a 200×200 corner square
 of B1, material is left only in the lower half when the read-back says "top", and the other way round
 (probe of 12 builds).
-- **Controllable:** `flip_lap_side=True` reverses it in every drawing (all 16 tested). So the kernel
-  chooses the flip from the carpenter's intent ("B1 is the lower plate"), and the read-back verifies it.
+- **Controllable:** `flip_lap_side=True` reverses it in every drawing (all 16 tested), and both
+  choices of top plate can be reached in every drawing (`test_either_top_plate_reachable_in_every_drawing`).
+- **Decided 2026-12-08 (user):** the carpenter chooses which plate sits on top at each lapped corner,
+  stored with the joint. Our code sets `flip_lap_side` from that choice and the read-back verifies it.
+  Both compas results are sound laps; the defect is that compas chose by drawing direction rather than
+  by the carpenter's choice. The spec's "B2 on top" is the Model B fixture's choice.
+  Picture: `evidence/lap_fail_and_fix.png` (script `render_lap_fail_and_fix.py`).
 - Canary test: `test_known_defect_lap_side_follows_drawing_direction` pins the exact pattern and fails
   if compas changes it.
 - Feasibility test: `test_flip_lap_side_reaches_spec_in_every_drawing`.

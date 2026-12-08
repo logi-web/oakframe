@@ -54,7 +54,7 @@ and its output is reviewed as geometry (render plus section), not as a text diff
 - **C41.** Every shim for an upstream defect lives in `kernel/shims/`, has a **canary test** asserting the defect still exists upstream (so the shim gets removed when it's fixed), and is reported upstream.
 - **C42.** Verify joints by measurement, not appearance: per-member volume deltas against the expected processing volumes, pairwise interference volume = 0, and plan/elevation sections. A joint is not "done" without a section image.
 - **C43.** Faces are stored as **carpenter words** (or world directions), never as RS numbers. An RS number is an export-time output, checked by read-back. Phase 0.5 F0: drawing direction moves the post's tenon between RS1 and RS3 while the word stays the same.
-- **C44.** Never rely on a stock joint's default side choice where carpentry has a preference. Set it from intent (e.g. `flip_lap_side` from "B1 is the lower plate"), then verify by read-back. Phase 0.5 F1: `LLapJoint` picks top/bottom from drawing direction.
+- **C44.** Never rely on a stock joint's default side choice where carpentry has a preference. Set it from intent (e.g. `flip_lap_side` from the carpenter's chosen top plate), then verify by read-back. Which plate sits on top at a lapped corner is the carpenter's choice, stored with the joint (decided 2026-12-08). Phase 0.5 F1: `LLapJoint` picks top/bottom from drawing direction.
 
 ## Determinism
 
