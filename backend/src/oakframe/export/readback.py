@@ -20,6 +20,7 @@ class Processing:
     name: str
     ref_plane_id: int
     start_x: float
+    params: dict  # child element name -> text, e.g. {"Depth": "100.000"}
 
 
 @dataclass(frozen=True)
@@ -74,7 +75,8 @@ def read(xml):
     for p in root.iterfind(".//b:Part", NS):
         pos = p.find("b:Transformations/b:Transformation/b:Position", NS)
         procs = tuple(
-            Processing(etree.QName(e).localname, int(e.get("ReferencePlaneID")), _start_x(e))
+            Processing(etree.QName(e).localname, int(e.get("ReferencePlaneID")), _start_x(e),
+                       {etree.QName(c).localname: c.text for c in e if isinstance(c.tag, str)})
             for e in p.find("b:Processings", NS)
             if isinstance(e.tag, str))
         parts.append(Part(float(p.get("Length")), float(p.get("Height")), float(p.get("Width")),

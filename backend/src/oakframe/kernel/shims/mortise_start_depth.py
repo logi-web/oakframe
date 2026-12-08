@@ -3,16 +3,20 @@
 of a housing or lap) is drawn at the face instead. Geometry only: the BTLx StartDepth is written
 correctly. Canary: tests/test_shims.py.
 """
-import inspect
-
-from compas.geometry import Translation
+from compas.geometry import Line, Point, Translation
 from compas_timber.fabrication.mortise import Mortise
 
 _upstream = Mortise.volume_from_params_and_beam
 
 
 def upstream_has_bug():
-    return "start_depth" not in inspect.getsource(_upstream)
+    """Behavioural: the upstream volume doesn't move when StartDepth changes."""
+    from compas_timber.elements import Beam
+
+    beam = Beam.from_centerline(Line(Point(0, 0, 0), Point(1000, 0, 0)), 100, 100)
+    lows = [_upstream(Mortise(start_x=500, start_y=50, start_depth=d, length=40, width=40, depth=20), beam).aabb.zmin
+            for d in (0.0, 10.0)]
+    return abs(lows[0] - lows[1]) < 1e-6
 
 
 def _volume(self, beam):

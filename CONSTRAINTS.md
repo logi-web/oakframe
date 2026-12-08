@@ -32,14 +32,14 @@ and its output is reviewed as geometry (render plus section), not as a text diff
 
 ## Units and tolerance
 
-- **C20.** Every `TimberModel` is built with `tolerance=Tolerance(unit="MM", ...)`. The compas default `TOL.unit` is `"M"`, and `BTLxWriter` multiplies every value by 1000 when the unit is `"M"` (`btlx.py:_create_part`, `_create_processing`). A mm model on the default tolerance exports 1000× too large. A test must assert the unit on every model the kernel builds.
+- **C20.** Every `TimberModel` is built with `tolerance=Tolerance(unit="MM", ...)`. The compas default `TOL.unit` is `"M"`, and `BTLxWriter` multiplies every value by 1000 when the unit is `"M"` (`btlx.py:_create_part`, `_create_processing`). A mm model on the default tolerance exports 1000× too large. A test must assert the unit on every model the kernel builds. The compas JSON save format does not keep the model tolerance: persistence must restore MM on load.
 
 ## Export (BTLx)
 
 - **C30.** `BTLxWriter.errors` must be empty, or the export fails. The writer otherwise **drops a processing it can't serialise and still writes the file** (`btlx.py:_create_part`).
 - **C31.** The exported file must not depend on whether geometry was computed. The writer adds `<Shape>` only `if element._geometry`. In Model A it **crashed** in `shape_strings` after geometry had been computed, and succeeded before. Decide either to always strip `<Shape>` or to always compute it in a fresh process. Never leave it to viewing order.
 - **C32.** Every export is validated against the XSD offline (`vendor/btlx/local_btlx_*.xsd`). XSD validity is **necessary, not sufficient**: the wrong Model B was valid.
-- **C33.** Golden comparison canonicalises volatile fields before diffing: `FileHistory/InitialExportProgram/@Date,@Time,@ProgramVersion,@ComputerName,@UserName`, `Part/@GUID`/`PartRef` GUIDs, `Part/@ElementNumber` (= `guid[:4]`), and `-0.000` → `0.000`. Nothing else is canonicalised.
+- **C33.** Golden comparison canonicalises volatile fields before diffing: `FileHistory/InitialExportProgram/@Date,@Time,@ProgramVersion,@ComputerName,@UserName`, `Part/@GUID`/`PartRef` GUIDs, `Part/@ElementNumber` (= `guid[:4]`), and `-0.000` → `0.000`. Nothing else is canonicalised. The canonical form is for comparison only, never for the shop: it renumbers ElementNumber and GUIDs. compas writes ElementNumber as the first 4 hex digits of the part GUID, which changes on every export and can collide; phase 9 assigns our own unique numbers.
 - **C34.** `ComputerName` and `UserName` are read from the environment into the shop file. Set them explicitly. Never leak them.
 - **C35.** We emit **BTLx 2.0.0** (decided 2026-12-08). compas_timber writes `Version="2.0.0"`. For the processings we use, 2.0 → 2.4 differ only in: `ProcessID` required, Mortise child order (`Inclination` moved after `Slope`), and the Drilling `DepthLimited` default (`no` → `yes`) (`docs/phase0/BTLX_COMPATIBILITY.md`). Therefore: always write `DepthLimited`; never write Mortise `Inclination` unless it is ordered for the declared version; CI validates against both 2.0.0 and 2.4.0.
 - **C37.** `ProcessID` semantics are undefined in the XSD and manual, and compas writes `0` for every processing. Write unique non-zero IDs per part until a consumer confirms otherwise (unverified).
