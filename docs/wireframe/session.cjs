@@ -35,6 +35,9 @@ const { chromium } = require('playwright');
   await click([0, 0, 1000]);                    // P1
   await type('thickness', 250);
   await shot('6_P1_thickness_250');
+  await click([1500, 0, 2500]);                 // B1
+  await type('length', 3500);                   // the open end N3 goes out; the corner stays
+  await shot('6b_B1_length_3500');
   await button('Top'); await p.waitForTimeout(400);
   await button('Draw timber');
   await click([3000, 0, 2500]);                 // N3, the end of B1: sets the plane at the plates' height

@@ -164,7 +164,9 @@ class Document:
                 self._anchor(b, corner)
         return e
 
-    def change_edge(self, eid, type=None, depth=None, thickness=None):
+    def change_edge(self, eid, type=None, depth=None, thickness=None, length=None):
+        if length is not None:
+            self.set_length(eid, length)
         e = self.edge(eid)
         changes = {k: float(v) for k, v in (("depth", depth), ("thickness", thickness)) if v is not None}
         if type is not None and type != e.type:
@@ -172,6 +174,22 @@ class Document:
                 raise ValueError(f"unknown timber type {type!r}")
             changes.update(type=type, name=self._name(PREFIX[type], {x.name for x in self.edges if x.id != eid}))
         self.edges[self.edges.index(e)] = replace(e, **changes)
+
+    def set_length(self, eid, length):
+        """Make a timber `length` long c-c by sliding one end along it: the end fewer timbers meet at (a post's foot,
+        a beam's open end), else the second end. An end sitting on another timber can't leave it, so the other end moves."""
+        e = self.edge(eid)
+        if self.setout(eid):
+            raise ValueError("a set-out brace's length follows its drop, run and angle: type one of those")
+        meets = lambda nid: sum(nid in (g.a, g.b) for g in self.edges)
+        ends = sorted((e.b, e.a), key=meets)  # stable: on a tie the second end comes first
+        movable = [n for n in ends if self.node(n).point is not None]
+        if not movable:
+            raise ValueError("both ends sit on other timbers: move those nodes instead")
+        move = movable[0]
+        keep = self.position(e.a if move == e.b else e.b)
+        u = _unit(_sub(self.position(move), keep))
+        self.move_node(move, tuple(k + float(length) * c for k, c in zip(keep, u)))
 
     def delete_edge(self, eid):
         e = self.edge(eid)

@@ -30,7 +30,7 @@ async function call(method: string, path: string, body?: unknown): Promise<Scene
 
 export const fetchScene = () => call("GET", "/api/scene");
 export const addEdge = (a: End, b: End) => call("POST", "/api/edges", { a, b });
-export const changeEdge = (id: string, c: { type?: TimberType; depth?: number; thickness?: number }) => call("PATCH", `/api/edges/${id}`, c);
+export const changeEdge = (id: string, c: { type?: TimberType; depth?: number; thickness?: number; length?: number }) => call("PATCH", `/api/edges/${id}`, c);
 export const setBrace = (id: string, c: { drop?: number; run?: number; angle?: number; lock?: Lock }) => call("PATCH", `/api/edges/${id}/brace`, c);
 export const deleteEdge = (id: string) => call("DELETE", `/api/edges/${id}`);
 export const moveNode = (id: string, point: Vec3) => call("PATCH", `/api/nodes/${id}`, { point });

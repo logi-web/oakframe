@@ -50,6 +50,7 @@ class EdgePatch(BaseModel):
     type: Optional[Literal["post", "beam", "brace"]] = None
     depth: Optional[Size] = None
     thickness: Optional[Size] = None
+    length: Optional[Annotated[float, Field(allow_inf_nan=False, gt=0, le=20_000)]] = None
 
 
 class BracePatch(BaseModel):

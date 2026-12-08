@@ -304,3 +304,28 @@ def test_an_edit_that_cannot_be_saved_changes_nothing(api, monkeypatch):
         c.post("/api/edges", json={"a": {"point": [3000, 0, 0]}, "b": {"point": [3000, 0, 2400]}})
     monkeypatch.undo()
     assert c.get("/api/scene").json() == before
+
+
+def test_typed_length_moves_the_end_fewer_timbers_meet_at(api):
+    _, c = api
+    s = brace(c)
+    p1, b1 = by_name(s)["P1"], by_name(s)["B1"]
+    s = c.patch(f"/api/edges/{p1['id']}", json={"length": 2700}).json()   # the foot goes down; the plates stay put
+    m = by_name(s)
+    assert m["P1"]["start"] == pytest.approx([0, 0, -200]) and m["P1"]["length"] == pytest.approx(2700)
+    assert m["B1"]["start"] == pytest.approx([0, 0, 2500]) and m["B1"]["end"] == pytest.approx([3000, 0, 2500])
+    assert m["Br1"]["brace"]["drop"] == pytest.approx(600)                 # measured from the corner, not the foot
+    m = by_name(c.patch(f"/api/edges/{b1['id']}", json={"length": 3500}).json())   # the open end goes out
+    assert m["B1"]["start"] == pytest.approx([0, 0, 2500]) and m["B1"]["end"] == pytest.approx([3500, 0, 2500])
+    assert not m["B1"]["failures"]
+
+
+def test_length_refused_where_it_cannot_be_typed(api):
+    path, c = api
+    s = brace(c)
+    before = path.read_text()
+    br, b1 = by_name(s)["Br1"], by_name(s)["B1"]
+    assert c.patch(f"/api/edges/{br['id']}", json={"length": 1000}).status_code == 422   # drop, run, angle set it
+    assert c.patch(f"/api/edges/{b1['id']}", json={"length": 500}).status_code == 422    # the brace foot would fall off B1
+    assert c.patch(f"/api/edges/{b1['id']}", json={"length": 0}).status_code == 422
+    assert path.read_text() == before

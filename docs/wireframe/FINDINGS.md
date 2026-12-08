@@ -11,6 +11,7 @@ Design: `docs/superpowers/specs/2026-12-08-wireframe-design.md`. Evidence: `evid
 | 4 | Angle typed 60 with drop locked: run follows to 346.4 | 600 / tan 60° = 346.4; length 693 |
 | 5 | Run locked, drop typed 800: run stays, angle follows | length 872 = √(800² + 346.4²) |
 | 6 | P1 thickness typed 250 | joint still holds (not red) |
+| 6b | B1 length typed 3500: the open end N3 goes out, the corner N1 stays, joint still holds | B1 end at x = 3500 |
 | 7 | Top view: a tie drawn from N3 to N4. The first click on N3 put the drawing plane at the plates' height, and the tie joined the existing nodes | N3, N4 not duplicated |
 | 8 | 3D view: wireframe nodes over the timbers | |
 

@@ -93,7 +93,14 @@ function fillPanel(m: Member | undefined) {
   size.append(" × ");
   numberBox(size, m.thickness, "thickness, mm", (v) => attempt(() => changeEdge(m.id, { thickness: v })));
   size.append(" mm");
-  row(`depth × thickness, ${Math.round(m.length)} mm long c–c`).className = "note";
+  row("depth × thickness").className = "note";
+  const len = row();
+  len.append(Object.assign(document.createElement("span"), { textContent: "length", className: "key" }));
+  if (m.brace) len.append(`${Math.round(m.length)} mm c–c`); // a set-out brace's length follows drop, run and angle
+  else {
+    numberBox(len, m.length, "length, mm c–c", (v) => attempt(() => changeEdge(m.id, { length: v })));
+    len.append(" mm c–c");
+  }
   if (m.brace) {
     const b = m.brace;
     const fields: [Lock, string, number, string][] = [
