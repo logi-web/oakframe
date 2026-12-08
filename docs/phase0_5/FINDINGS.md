@@ -63,8 +63,9 @@ of B1, material is left only in the lower half when the read-back says "top", an
 (probe of 12 builds).
 - **Controllable:** `flip_lap_side=True` reverses it in every drawing (all 16 tested), and both
   choices of top plate can be reached in every drawing (`test_either_top_plate_reachable_in_every_drawing`).
-- **Decided 2026-12-08 (user):** the carpenter chooses which plate sits on top at each lapped corner,
-  stored with the joint. Our code sets `flip_lap_side` from that choice and the read-back verifies it.
+- **Decided 2026-12-08 (user):** the plate on the longer wall sits on top by default, and the carpenter
+  can override it at each lapped corner, stored with the joint. Drawing direction never decides.
+  Open: the tie-break when both walls are the same length. Our code sets `flip_lap_side` from that choice and the read-back verifies it.
   Both compas results are sound laps; the defect is that compas chose by drawing direction rather than
   by the carpenter's choice. The spec's "B2 on top" is the Model B fixture's choice.
   Pictures: `evidence/lap_fail_and_fix.png`, `evidence/lap_all_drawings.png` (scripts `render_lap_*.py`).
