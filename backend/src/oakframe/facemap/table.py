@@ -67,7 +67,11 @@ def _corner(hand, post_down, b1_rev, b2_rev):
         # B1 is the lower plate (GLOSSARY: the post goes through B1's half first): lapped from the top.
         Case(f"lap | {tag}", "corner lap", "LLapJoint", (b1, b2), (
             Expect("B1", "Lap", "top", "corner end"),
-            Expect("B2", "Lap", "bed", "corner end"))),
+            Expect("B2", "Lap", "bed", "corner end"),
+            # Added 2026-12-08 by the user: stock arrives rough sawn, so each plate end is cut square,
+            # flush with the outside of the other wall. Which face references a square cut doesn't matter.
+            Expect("B1", "JackRafterCut", INVARIANT, "corner end"),
+            Expect("B2", "JackRafterCut", INVARIANT, "corner end"))),
         # A tenon's long side runs along the member it enters. Spec p.50: Length runs across the
         # reference side, so the reference face must be one whose normal is across that member.
         Case(f"P1-B1 | {tag}", "corner P1-B1", "LTenonMortiseJoint", (p1, b1), (

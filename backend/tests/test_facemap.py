@@ -19,6 +19,12 @@ def test_faces_match_spec(case):
     assert not bad, bad
 
 
+@pytest.mark.parametrize("case", LAPS, ids=lambda c: c.name)
+def test_corner_end_cuts_match_spec(case):
+    bad = [r for r in ROWS if r.case == case.name and r.processing == "JackRafterCut" and not r.ok]
+    assert not bad, bad
+
+
 def _lap_faces(rows):
     return {r.member: (r.face, r.at) for r in rows if r.processing == "Lap"}
 
@@ -43,7 +49,7 @@ def test_known_defect_lap_side_follows_drawing_direction(case):
 @pytest.mark.parametrize("case", LAPS, ids=lambda c: c.name)
 def test_flip_lap_side_reaches_spec_in_every_drawing(case):
     """Face-by-convention is possible: one of the two flip settings always gives the spec's lap."""
-    want = {e.member: (e.face, e.at) for e in case.expect}
+    want = {e.member: (e.face, e.at) for e in case.expect if e.processing == "Lap"}
     assert any(_lap_faces(run_case(case, flip_lap_side=f)[0]) == want for f in (False, True))
 
 

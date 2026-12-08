@@ -30,7 +30,7 @@ face decides which way its long side runs (spec p.50), so the spec accepts the t
 the tenon run along the member it enters. `INVARIANT` (same word in every drawing of a group) is
 still available for faces carpentry really doesn't care about; no row uses it now.
 
-## Results: 96/144 rows pass
+## Results: 128/144 rows pass (the 16 failures are F1)
 
 | Group | Processing | RS numbers seen | Words seen | Spec | Result |
 |---|---|---|---|---|---|
@@ -41,7 +41,7 @@ still available for faces carpentry really doesn't care about; no row uses it no
 | brace | brace Tenon | RS1 | lower edge, at head | upper or lower edge, head | PASS 8/8 |
 | brace | post Mortise | RS1, RS3 | right / left (by hand) | right / left | PASS 8/8 |
 | corner lap | B1 Lap / B2 Lap | RS1, RS3 | top **or** bed | B1 top, B2 bed | **FAIL 8/16** (F1) |
-| corner lap | JackRafterCut ×2 | RS1 | bed, at corner end | not in spec | **FAIL 16/16** (F2: needs your decision) |
+| corner lap | JackRafterCut ×2 | RS1 | bed, at corner end | INVARIANT, corner end | PASS 32/32 (F2) |
 
 ## Findings
 
@@ -67,10 +67,10 @@ of B1, material is left only in the lower half when the read-back says "top", an
 - Feasibility test: `test_flip_lap_side_reaches_spec_in_every_drawing`.
 
 **F2: `LLapJoint` adds an end cut to each plate (`l_lap.py:78-79`).** A `JackRafterCut` squares each
-plate's end on the other plate's outside face. It sits at the corner end in all 16 drawings, referenced
-on RS1 (bed) every time. It wasn't in the spec because I wrote the spec from the joint as a carpenter
-would describe it: "lapped corner". **Recommendation:** add `Expect(B?, "JackRafterCut", INVARIANT,
-"corner end")` for both plates. That's a spec change, so it's yours to approve.
+plate's end on the other plate's outside face, at the corner end in all 16 drawings, referenced on RS1
+(bed) every time. It removes almost no wood: compas extends the stock exactly to that face. It wasn't in
+the first spec. **Decided 2026-12-08 (user):** the end cuts are part of the joint, because stock arrives
+with rough-sawn ends. Added to the spec. Picture: `evidence/end_cut.png` (script `render_end_cut.py`).
 
 **F3: BTLx writes direction vectors to 3 decimals** (`0.707`), so the read-back has to normalise them.
 A 45° brace's XVector has length 0.99985 as written: an unnormalised dot-product test at cos 1° fails.
