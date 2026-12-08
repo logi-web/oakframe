@@ -1,0 +1,89 @@
+<?xml version="1.0" ?>
+<BTLx xmlns="https://www.design2machine.com" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" Version="2.0.0" Language="en" xsi:schemaLocation="https://www.design2machine.com https://www.design2machine.com/btlx/btlx_2_0_0.xsd">
+   <FileHistory>
+      <InitialExportProgram CompanyName="Gramazio Kohler Research" ProgramName="COMPAS_Timber" ProgramVersion="COMPAS Timber: 3.0.2; COMPAS: 2.16.0" ComputerName="None" UserName="None" FileName="" Date="2026-12-08" Time="14:48:18" Comment=""/>
+   </FileHistory>
+   <Project Name="COMPAS Timber Project">
+      <Parts>
+         <Part SingleMemberNumber="0" AssemblyNumber="" OrderNumber="0" Designation="Beam" Annotation="Beam" Storey="" Group="" Package="" Material="" TimberGrade="" QualityGrade="" Count="1" Length="3000.000" Height="200.000" Width="200.000" Weight="0" ProcessingQuality="automatic" StoreyType="" ElementNumber="8bc9" Layer="0" ModuleNumber="">
+            <Transformations>
+               <Transformation GUID="{8bc98bb1-77d7-4e81-9417-77fdafe5de79}">
+                  <Position>
+                     <ReferencePoint X="-100.000" Y="-100.000" Z="0.000"/>
+                     <XVector X="0.000" Y="0.000" Z="1.000"/>
+                     <YVector X="1.000" Y="0.000" Z="-0.000"/>
+                  </Position>
+               </Transformation>
+            </Transformations>
+            <GrainDirection X="1" Y="0" Z="0" Align="no"/>
+            <ReferenceSide Side="1" Align="no"/>
+            <Processings>
+               <Mortise Name="Mortise" Process="yes" Priority="0" ProcessID="0" ReferencePlaneID="3">
+                  <StartX>2225.000</StartX>
+                  <StartY>100.000</StartY>
+                  <StartDepth>0.000</StartDepth>
+                  <Angle>0.000</Angle>
+                  <Slope>90.000</Slope>
+                  <LengthLimitedTop>yes</LengthLimitedTop>
+                  <LengthLimitedBottom>yes</LengthLimitedBottom>
+                  <Length>150.000</Length>
+                  <Width>50.000</Width>
+                  <Depth>50.000</Depth>
+                  <Shape>square</Shape>
+                  <ShapeRadius>25.000</ShapeRadius>
+               </Mortise>
+               <Drilling Name="Drilling" Process="yes" Priority="0" ProcessID="0" ReferencePlaneID="2">
+                  <StartX>2340.000</StartX>
+                  <StartY>50.000</StartY>
+                  <Angle>0.000</Angle>
+                  <Inclination>90.000</Inclination>
+                  <DepthLimited>no</DepthLimited>
+                  <Depth>0.000</Depth>
+                  <Diameter>20.000</Diameter>
+               </Drilling>
+            </Processings>
+         </Part>
+         <Part SingleMemberNumber="1" AssemblyNumber="" OrderNumber="1" Designation="Beam" Annotation="Beam" Storey="" Group="" Package="" Material="" TimberGrade="" QualityGrade="" Count="1" Length="1277.102" Height="150.000" Width="100.000" Weight="0" ProcessingQuality="automatic" StoreyType="" ElementNumber="cdb9" Layer="0" ModuleNumber="">
+            <Transformations>
+               <Transformation GUID="{cdb96741-6109-41c0-be4e-fe97f0f6b05c}">
+                  <Position>
+                     <ReferencePoint X="846.974" Y="-50.000" Z="1446.960"/>
+                     <XVector X="-0.707" Y="0.000" Z="0.707"/>
+                     <YVector X="0.707" Y="-0.000" Z="0.707"/>
+                  </Position>
+               </Transformation>
+            </Transformations>
+            <GrainDirection X="1" Y="0" Z="0" Align="no"/>
+            <ReferenceSide Side="1" Align="no"/>
+            <Processings>
+               <Tenon Name="Tenon" Process="yes" Priority="0" ProcessID="0" ReferencePlaneID="1">
+                  <Orientation>end</Orientation>
+                  <StartX>1078.348</StartX>
+                  <StartY>50.000</StartY>
+                  <StartDepth>21.967</StartDepth>
+                  <Angle>90.000</Angle>
+                  <Inclination>135.000</Inclination>
+                  <Rotation>90.000</Rotation>
+                  <LengthLimitedTop>yes</LengthLimitedTop>
+                  <LengthLimitedBottom>yes</LengthLimitedBottom>
+                  <Length>150.000</Length>
+                  <Width>50.000</Width>
+                  <Height>50.000</Height>
+                  <Shape>square</Shape>
+                  <ShapeRadius>25.000</ShapeRadius>
+                  <Chamfer>no</Chamfer>
+               </Tenon>
+               <Drilling Name="Drilling" Process="yes" Priority="0" ProcessID="0" ReferencePlaneID="2">
+                  <StartX>1195.020</StartX>
+                  <StartY>82.071</StartY>
+                  <Angle>0.000</Angle>
+                  <Inclination>90.000</Inclination>
+                  <DepthLimited>no</DepthLimited>
+                  <Depth>0.000</Depth>
+                  <Diameter>20.000</Diameter>
+               </Drilling>
+            </Processings>
+         </Part>
+      </Parts>
+   </Project>
+</BTLx>

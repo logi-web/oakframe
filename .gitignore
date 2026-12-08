@@ -1,0 +1,9 @@
+# design2machine publishes no licence for these: fetched by vendor/btlx/fetch.sh, not committed
+vendor/btlx/*.xsd
+vendor/btlx/*.pdf
+
+__pycache__/
+*.pyc
+.venv/
+node_modules/
+.claude/settings.local.json

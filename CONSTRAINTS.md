@@ -1,0 +1,79 @@
+# Constraints
+
+Constraints are rules the code must obey. Each one names the evidence it comes from. A change
+to this file needs a human reason in the commit message.
+
+## C0. THE GOLDEN FILE RULE (absolute)
+
+**Never update a golden BTLx file to make a failing test pass.** When output changes and a
+golden test fails, that is the signal, not the obstacle. A golden file changes only when a
+human has looked at the new geometry and confirmed the change is correct, and the commit
+message says why.
+
+Everything else in the verification stack depends on this holding. No tool, script or agent
+may regenerate golden files as a side effect. Regeneration is a separate, explicit command,
+and its output is reviewed as geometry (render plus section), not as a text diff.
+
+## Process
+
+- **C1. Phase gates.** Stop at the end of each phase, show the output, and wait. Don't start the next phase.
+- **C2. Look before claiming.** Render, screenshot and inspect geometry before saying it works. "Tests pass" is not evidence: the tests came from the same process as the joint. Phase 0 proved this. The stock pipeline produced XSD-valid BTLx, zero interference and no errors for a Model B whose post had **no tenon at all** (`docs/phase0/evidence/sec_stock.png`).
+- **C3. Ground every compas_timber and BTLx claim** in the installed source (pinned version) or the spec PDF in `vendor/btlx/`, and cite it. Mark anything else unverified.
+- **C4. Doubt-driven review on geometry decisions.** Frames, reference sides, ownership, processing parameters.
+- **C5. Names come from GLOSSARY.md.**
+
+## Environment
+
+- **C10.** Python 3.11; `compas_timber>=3.0,<4` (3.0.2 at the time of writing). Millimetres throughout. No unit system.
+- **C11.** Headless Linux. No Rhino or Windows-only dependency anywhere in the build or test path.
+- **C12.** `compas_brep[occ]` is required. Without the `[occ]` extra, compas_brep imports fine but has no kernel. Verified: OCP 8.0.1 works headless (`docs/phase0/spike/brep_check.py`).
+- **C13.** Use `compas_brep.Brep`, never `compas.geometry.Brep`. The latter has no plugin in this stack and raises `PluginNotInstalledError`. Note that `compas_timber/fabrication/birds_mouth.py` uses the wrong one.
+- **C14.** compas_brep booleans return a **list** of Breps (`brep.py:162`).
+
+## Units and tolerance
+
+- **C20.** Every `TimberModel` is built with `tolerance=Tolerance(unit="MM", ...)`. The compas default `TOL.unit` is `"M"`, and `BTLxWriter` multiplies every value by 1000 when the unit is `"M"` (`btlx.py:_create_part`, `_create_processing`). A mm model on the default tolerance exports 1000× too large. A test must assert the unit on every model the kernel builds.
+
+## Export (BTLx)
+
+- **C30.** `BTLxWriter.errors` must be empty, or the export fails. The writer otherwise **drops a processing it can't serialise and still writes the file** (`btlx.py:_create_part`).
+- **C31.** The exported file must not depend on whether geometry was computed. The writer adds `<Shape>` only `if element._geometry`. In Model A it **crashed** in `shape_strings` after geometry had been computed, and succeeded before. Decide either to always strip `<Shape>` or to always compute it in a fresh process. Never leave it to viewing order.
+- **C32.** Every export is validated against the XSD offline (`vendor/btlx/local_btlx_*.xsd`). XSD validity is **necessary, not sufficient**: the wrong Model B was valid.
+- **C33.** Golden comparison canonicalises volatile fields before diffing: `FileHistory/InitialExportProgram/@Date,@Time,@ProgramVersion,@ComputerName,@UserName`, `Part/@GUID`/`PartRef` GUIDs, `Part/@ElementNumber` (= `guid[:4]`), and `-0.000` → `0.000`. Nothing else is canonicalised.
+- **C34.** `ComputerName` and `UserName` are read from the environment into the shop file. Set them explicitly. Never leak them.
+- **C35.** We emit **BTLx 2.0.0** (decided 2026-12-08). compas_timber writes `Version="2.0.0"`. For the processings we use, 2.0 → 2.4 differ only in: `ProcessID` required, Mortise child order (`Inclination` moved after `Slope`), and the Drilling `DepthLimited` default (`no` → `yes`) (`docs/phase0/BTLX_COMPATIBILITY.md`). Therefore: always write `DepthLimited`; never write Mortise `Inclination` unless it is ordered for the declared version; CI validates against both 2.0.0 and 2.4.0.
+- **C37.** `ProcessID` semantics are undefined in the XSD and manual, and compas writes `0` for every processing. Write unique non-zero IDs per part until a consumer confirms otherwise (unverified).
+- **C36.** A member gets **at most one** processing per contested sub-volume. Two `Tenon`s on one post end is an error (this is what CompositeJoint produced for Model B).
+
+## Geometry trust
+
+- **C40.** Known compas_timber 3.0.2 defects that make **rendered solids lie** while the BTLx parameters may be fine:
+  - `Tenon.apply` / `DovetailTenon.apply` trim the tenon volume, which is in local space, against `beam.ref_sides`, which are in model space (`tenon.py:580`, `dovetail_tenon.py:671`). **Any beam not at the world origin silently loses its tenon.** Proved by translation and rotation tests and fixed by a local-space patch (`docs/phase0/spike/frame_test*.py`).
+  - `Tenon`/`Mortise`/`Dovetail*` `.fillet(radius, edges)` passes `BrepEdge` objects where compas_brep 0.4.2 expects edge **indices**, so every non-SQUARE shape fails. Before failing, `Tenon.apply` has already trimmed the solid **in place**, so the failed feature is **half-applied**.
+  - Any feature failure goes into `element.debug_info`, not an exception. **`debug_info` must be empty or the node shows red.**
+- **C41.** Every shim for an upstream defect lives in `kernel/shims/`, has a **canary test** asserting the defect still exists upstream (so the shim gets removed when it's fixed), and is reported upstream.
+- **C42.** Verify joints by measurement, not appearance: per-member volume deltas against the expected processing volumes, pairwise interference volume = 0, and plan/elevation sections. A joint is not "done" without a section image.
+
+## Determinism
+
+- **C50.** Same input → byte-identical canonical BTLx. Watch out for `CompositeJoint.elements = tuple(set(...))` (order not guaranteed) and `Cluster.elements` (a set). Never iterate a set to produce output order.
+- **C51.** compas_timber `_set_unset_attributes` uses `value or default`, which silently replaces an authored `0`. Our rule resolver passes every dimension explicitly. No compas default may reach the BTLx unrecorded.
+- **C52.** Hidden constants such as `extension_tolerance = 0.01` (`t_tenon_mortise.py`, `l_tenon_mortise.py`) show up in every StartX. Record them in the lockfile as library rungs, so that no number exists without a named source.
+
+## Standing checks (every phase from 0.5 on), from brief v2
+
+- **C70. Box-orientation invariance.** Resolve the same node with the box aligned two different ways. The canonical exported processings must be identical. If they differ, the box is leaking into the output.
+- **C71. Face as checksum.** The face a carpenter declares by placement is compared with the ReferencePlaneID compas_timber actually emitted. Disagreement is a red node. Never correct it silently.
+- **C72. Read the BTLx back.** Every export is parsed and each processing is translated into carpenter words. Tests assert on those words, not only on numbers.
+- **C73. Independent verification.** The phase 1 gate is a viewer we didn't write. It must never quietly become "our own tests pass".
+- **C74. Nominal vs measured.** Every stock dimension is marked nominal or measured, and the lockfile shows which one each resolution used.
+- **C75. Pinned library versions.** A frame pins the library joint versions it uses. Editing a library joint never re-cuts a pinned frame; it shows a diff.
+- **C76. Mirror is a datum change.** Mirroring or reversing the drawing direction is tested as a datum change (phase 0.5 matrix), never assumed harmless.
+- **C77. No processings outside a joint.** Every processing is added by a `Joint` subclass that records it in `self.features`. Otherwise `process_joinery()` won't clear it and it survives re-solves.
+- **C78. Softwood first.** Softwood test stubs before any oak, once per machine.
+
+## Authoring
+
+- **C60.** The carpenter never sees a file, a parameter form or a command line. The data model is a save format.
+- **C61.** No freeform geometry. Every solid is drawn from members and processings.
+- **C62.** The node box is a drawing, not a datum. Every sub-volume resolves into its owner's reference-side frame.

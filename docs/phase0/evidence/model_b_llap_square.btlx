@@ -1,0 +1,180 @@
+<?xml version="1.0" ?>
+<BTLx xmlns="https://www.design2machine.com" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" Version="2.0.0" Language="en" xsi:schemaLocation="https://www.design2machine.com https://www.design2machine.com/btlx/btlx_2_0_0.xsd">
+   <FileHistory>
+      <InitialExportProgram CompanyName="Gramazio Kohler Research" ProgramName="COMPAS_Timber" ProgramVersion="COMPAS Timber: 3.0.2; COMPAS: 2.16.0" ComputerName="None" UserName="None" FileName="" Date="2026-12-08" Time="14:46:15" Comment=""/>
+   </FileHistory>
+   <Project Name="COMPAS Timber Project">
+      <Parts>
+         <Part SingleMemberNumber="0" AssemblyNumber="" OrderNumber="0" Designation="Beam" Annotation="Beam" Storey="" Group="" Package="" Material="" TimberGrade="" QualityGrade="" Count="1" Length="2600.020" Height="200.000" Width="200.000" Weight="0" ProcessingQuality="automatic" StoreyType="" ElementNumber="5764" Layer="0" ModuleNumber="">
+            <Transformations>
+               <Transformation GUID="{5764d782-2cb9-4ca2-be58-ab5aa2a01d87}">
+                  <Position>
+                     <ReferencePoint X="-100.000" Y="-100.000" Z="-0.010"/>
+                     <XVector X="0.000" Y="0.000" Z="1.000"/>
+                     <YVector X="1.000" Y="0.000" Z="-0.000"/>
+                  </Position>
+               </Transformation>
+            </Transformations>
+            <GrainDirection X="1" Y="0" Z="0" Align="no"/>
+            <ReferenceSide Side="1" Align="no"/>
+            <Processings>
+               <Tenon Name="Tenon" Process="yes" Priority="0" ProcessID="0" ReferencePlaneID="3">
+                  <Orientation>end</Orientation>
+                  <StartX>2400.010</StartX>
+                  <StartY>100.000</StartY>
+                  <StartDepth>0.000</StartDepth>
+                  <Angle>90.000</Angle>
+                  <Inclination>90.000</Inclination>
+                  <Rotation>90.000</Rotation>
+                  <LengthLimitedTop>yes</LengthLimitedTop>
+                  <LengthLimitedBottom>yes</LengthLimitedBottom>
+                  <Length>200.000</Length>
+                  <Width>100.000</Width>
+                  <Height>200.000</Height>
+                  <Shape>square</Shape>
+                  <ShapeRadius>50.000</ShapeRadius>
+                  <Chamfer>no</Chamfer>
+               </Tenon>
+               <Tenon Name="Tenon" Process="yes" Priority="0" ProcessID="0" ReferencePlaneID="4">
+                  <Orientation>end</Orientation>
+                  <StartX>2400.010</StartX>
+                  <StartY>100.000</StartY>
+                  <StartDepth>0.000</StartDepth>
+                  <Angle>90.000</Angle>
+                  <Inclination>90.000</Inclination>
+                  <Rotation>90.000</Rotation>
+                  <LengthLimitedTop>yes</LengthLimitedTop>
+                  <LengthLimitedBottom>yes</LengthLimitedBottom>
+                  <Length>200.000</Length>
+                  <Width>100.000</Width>
+                  <Height>200.000</Height>
+                  <Shape>square</Shape>
+                  <ShapeRadius>50.000</ShapeRadius>
+                  <Chamfer>no</Chamfer>
+               </Tenon>
+            </Processings>
+            <Shape>
+               <IndexedFaceSet convex="false" coordIndex="0 1 2 3 -1 0 4 5 6 7 1 -1 1 7 8 9 10 2 -1 2 10 11 12 13 3 -1 3 13 14 15 4 0 -1 6 16 8 7 -1 17 18 6 5 -1 19 5 4 15 -1 20 9 8 16 -1 20 11 10 9 -1 12 11 21 22 -1 12 23 14 13 -1 14 23 19 15 -1 20 16 6 18 21 11 -1 21 18 17 22 -1 12 22 17 5 19 23 -1 ">
+                  <Coordinate point="0.000 0.000 200.000 0.000 200.000 200.000 0.000 200.000 0.000 0.000 0.000 0.000 2400.010 0.000 200.000 2400.010 50.000 200.000 2400.010 150.000 200.000 2400.010 200.000 200.000 2400.010 200.000 150.000 2400.010 200.000 50.000 2400.010 200.000 0.000 2400.010 150.000 0.000 2400.010 50.000 0.000 2400.010 0.000 0.000 2400.010 0.000 50.000 2400.010 0.000 150.000 2400.010 150.000 150.000 2600.010 50.000 200.000 2600.010 150.000 200.000 2400.010 50.000 150.000 2400.010 150.000 50.000 2600.010 150.000 0.000 2600.010 50.000 0.000 2400.010 50.000 50.000 "/>
+               </IndexedFaceSet>
+            </Shape>
+         </Part>
+         <Part SingleMemberNumber="1" AssemblyNumber="" OrderNumber="1" Designation="Beam" Annotation="Beam" Storey="" Group="" Package="" Material="" TimberGrade="" QualityGrade="" Count="1" Length="3100.020" Height="200.000" Width="200.000" Weight="0" ProcessingQuality="automatic" StoreyType="" ElementNumber="c77e" Layer="0" ModuleNumber="">
+            <Transformations>
+               <Transformation GUID="{c77ed511-5cd5-4026-8afb-ce1b26d5889b}">
+                  <Position>
+                     <ReferencePoint X="-100.010" Y="100.000" Z="2400.000"/>
+                     <XVector X="1.000" Y="0.000" Z="0.000"/>
+                     <YVector X="-0.000" Y="0.000" Z="1.000"/>
+                  </Position>
+               </Transformation>
+            </Transformations>
+            <GrainDirection X="1" Y="0" Z="0" Align="no"/>
+            <ReferenceSide Side="1" Align="no"/>
+            <Processings>
+               <JackRafterCut Name="JackRafterCut" Process="yes" Priority="0" ProcessID="0" ReferencePlaneID="1">
+                  <Orientation>start</Orientation>
+                  <StartX>0.010</StartX>
+                  <StartY>0.000</StartY>
+                  <StartDepth>0.000</StartDepth>
+                  <Angle>90.000</Angle>
+                  <Inclination>90.000</Inclination>
+               </JackRafterCut>
+               <Lap Name="Lap" Process="yes" Priority="0" ProcessID="0" ReferencePlaneID="3">
+                  <Orientation>start</Orientation>
+                  <StartX>0.010</StartX>
+                  <StartY>0.000</StartY>
+                  <Angle>90.000</Angle>
+                  <Inclination>90.000</Inclination>
+                  <Slope>0.000</Slope>
+                  <Length>200.000</Length>
+                  <Width>200.000</Width>
+                  <Depth>100.000</Depth>
+                  <LeadAngleParallel>yes</LeadAngleParallel>
+                  <LeadAngle>90.000</LeadAngle>
+                  <LeadInclinationParallel>yes</LeadInclinationParallel>
+                  <LeadInclination>90.000</LeadInclination>
+                  <MachiningLimits FaceLimitedStart="yes" FaceLimitedEnd="yes" FaceLimitedFront="no" FaceLimitedBack="no" FaceLimitedTop="no" FaceLimitedBottom="yes"/>
+               </Lap>
+               <Mortise Name="Mortise" Process="yes" Priority="0" ProcessID="0" ReferencePlaneID="1">
+                  <StartX>200.010</StartX>
+                  <StartY>100.000</StartY>
+                  <StartDepth>0.000</StartDepth>
+                  <Angle>180.000</Angle>
+                  <Slope>90.000</Slope>
+                  <LengthLimitedTop>yes</LengthLimitedTop>
+                  <LengthLimitedBottom>yes</LengthLimitedBottom>
+                  <Length>200.000</Length>
+                  <Width>100.000</Width>
+                  <Depth>200.000</Depth>
+                  <Shape>square</Shape>
+                  <ShapeRadius>50.000</ShapeRadius>
+               </Mortise>
+            </Processings>
+            <Shape>
+               <IndexedFaceSet convex="false" coordIndex="0 1 2 3 4 5 -1 6 7 1 0 8 9 10 11 -1 7 12 2 1 -1 3 2 12 13 -1 13 14 4 3 -1 14 15 16 17 18 19 5 4 -1 19 8 0 5 -1 15 14 13 12 7 6 -1 18 9 8 19 -1 17 10 9 18 -1 16 11 10 17 -1 11 16 15 6 -1 ">
+                  <Coordinate point="0.010 0.000 200.000 3100.020 0.000 200.000 3100.020 200.000 200.000 200.110 200.000 200.000 200.110 99.950 200.000 0.010 99.950 200.000 0.010 0.000 0.000 3100.020 0.000 0.000 0.010 0.000 150.000 200.010 0.000 150.000 200.010 0.000 50.000 0.010 0.000 50.000 3100.020 200.000 0.000 200.110 200.000 0.000 200.110 99.950 0.000 0.010 99.950 0.000 0.010 99.950 50.000 200.010 99.950 50.000 200.010 99.950 150.000 0.010 99.950 150.000 "/>
+               </IndexedFaceSet>
+            </Shape>
+         </Part>
+         <Part SingleMemberNumber="2" AssemblyNumber="" OrderNumber="2" Designation="Beam" Annotation="Beam" Storey="" Group="" Package="" Material="" TimberGrade="" QualityGrade="" Count="1" Length="3100.020" Height="200.000" Width="200.000" Weight="0" ProcessingQuality="automatic" StoreyType="" ElementNumber="1122" Layer="0" ModuleNumber="">
+            <Transformations>
+               <Transformation GUID="{1122d5af-f61b-4e5b-9f1f-106f1d58fac8}">
+                  <Position>
+                     <ReferencePoint X="-100.000" Y="-100.010" Z="2400.000"/>
+                     <XVector X="0.000" Y="1.000" Z="0.000"/>
+                     <YVector X="-0.000" Y="0.000" Z="1.000"/>
+                  </Position>
+               </Transformation>
+            </Transformations>
+            <GrainDirection X="1" Y="0" Z="0" Align="no"/>
+            <ReferenceSide Side="1" Align="no"/>
+            <Processings>
+               <JackRafterCut Name="JackRafterCut" Process="yes" Priority="0" ProcessID="0" ReferencePlaneID="1">
+                  <Orientation>start</Orientation>
+                  <StartX>0.010</StartX>
+                  <StartY>0.000</StartY>
+                  <StartDepth>0.000</StartDepth>
+                  <Angle>90.000</Angle>
+                  <Inclination>90.000</Inclination>
+               </JackRafterCut>
+               <Lap Name="Lap" Process="yes" Priority="0" ProcessID="0" ReferencePlaneID="1">
+                  <Orientation>start</Orientation>
+                  <StartX>0.010</StartX>
+                  <StartY>-0.000</StartY>
+                  <Angle>90.000</Angle>
+                  <Inclination>90.000</Inclination>
+                  <Slope>0.000</Slope>
+                  <Length>200.000</Length>
+                  <Width>200.000</Width>
+                  <Depth>100.000</Depth>
+                  <LeadAngleParallel>yes</LeadAngleParallel>
+                  <LeadAngle>90.000</LeadAngle>
+                  <LeadInclinationParallel>yes</LeadInclinationParallel>
+                  <LeadInclination>90.000</LeadInclination>
+                  <MachiningLimits FaceLimitedStart="yes" FaceLimitedEnd="yes" FaceLimitedFront="no" FaceLimitedBack="no" FaceLimitedTop="no" FaceLimitedBottom="yes"/>
+               </Lap>
+               <Mortise Name="Mortise" Process="yes" Priority="0" ProcessID="0" ReferencePlaneID="1">
+                  <StartX>200.010</StartX>
+                  <StartY>100.000</StartY>
+                  <StartDepth>0.000</StartDepth>
+                  <Angle>180.000</Angle>
+                  <Slope>90.000</Slope>
+                  <LengthLimitedTop>yes</LengthLimitedTop>
+                  <LengthLimitedBottom>yes</LengthLimitedBottom>
+                  <Length>200.000</Length>
+                  <Width>100.000</Width>
+                  <Depth>200.000</Depth>
+                  <Shape>square</Shape>
+                  <ShapeRadius>50.000</ShapeRadius>
+               </Mortise>
+            </Processings>
+            <Shape>
+               <IndexedFaceSet convex="false" coordIndex="0 1 2 3 4 5 -1 6 7 1 0 -1 7 8 2 1 -1 9 10 11 12 3 2 8 13 -1 12 14 4 3 -1 14 15 16 17 18 19 5 4 -1 5 19 6 0 -1 19 18 13 8 7 6 -1 11 15 14 12 -1 10 16 15 11 -1 9 17 16 10 -1 17 9 13 18 -1 ">
+                  <Coordinate point="200.110 0.000 200.000 3100.020 0.000 200.000 3100.020 200.000 200.000 0.010 200.000 200.000 0.010 100.050 200.000 200.110 100.050 200.000 200.110 0.000 0.000 3100.020 0.000 0.000 3100.020 200.000 0.000 0.010 200.000 50.000 200.010 200.000 50.000 200.010 200.000 150.000 0.010 200.000 150.000 0.010 200.000 0.000 0.010 100.050 150.000 200.010 100.050 150.000 200.010 100.050 50.000 0.010 100.050 50.000 0.010 100.050 0.000 200.110 100.050 0.000 "/>
+               </IndexedFaceSet>
+            </Shape>
+         </Part>
+      </Parts>
+   </Project>
+</BTLx>
