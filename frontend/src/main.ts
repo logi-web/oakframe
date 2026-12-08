@@ -121,7 +121,6 @@ function fillPanel(m: Member | undefined) {
       lock.setAttribute("aria-pressed", String(b.lock === key));
       lock.setAttribute("aria-label", `lock ${text}`);
     }
-    row(`Type one value: the locked one stays, the other follows.`).className = "note";
   }
   if (focused) panel.querySelector<HTMLInputElement>(`input[aria-label="${focused}"]`)?.focus();
   el(row(), "Delete", () => { editor.select(null); attempt(() => deleteEdge(m.id)); }, "Delete this timber (or press Delete)");
@@ -145,7 +144,6 @@ function fillMeasure(a: Node | null, b: Node | null) {
   });
   r.append(" mm c–c");
   row(`across ${Math.round(d[0])} · along ${Math.round(d[1])} · up ${Math.round(d[2])}`).className = "note";
-  row(`Type a distance: ${b.name} moves along the line. Posts stay plumb and beams level, so timbers joined to it follow.`).className = "note";
 }
 
 const editor = new Editor({
