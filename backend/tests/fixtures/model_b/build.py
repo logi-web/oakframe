@@ -35,3 +35,17 @@ FRAMES = {
     "wall X": {"origin": [0, 0, 0], "xaxis": [1, 0, 0], "yaxis": [0, 0, 1]},
     "wall Y": {"origin": [0, 0, 0], "xaxis": [0, -1, 0], "yaxis": [0, 0, 1]},
 }
+
+
+def document():
+    """Model B as a frame document: the same members and joint as build(), for the drawing tools."""
+    from oakframe.datum.frame2d import Frame2D
+    from oakframe.members.member import JointRef
+    from oakframe.persistence.document import Document
+
+    doc = Document(frames=[Frame2D(n, tuple(f["origin"]), tuple(f["xaxis"]), tuple(f["yaxis"])) for n, f in FRAMES.items()])
+    p1 = doc.add_member((0, 0, 0), (0, 0, POST_TOP), 200, 200)
+    b1 = doc.add_member((0, 0, PLATE_Z), (PLATE_LEN, 0, PLATE_Z), 200, 200)
+    b2 = doc.add_member((0, 0, PLATE_Z), (0, PLATE_LEN, PLATE_Z), 200, 200)
+    doc.joints.append(JointRef("CornerTenonThroughLap", (p1.id, b1.id, b2.id), {"top_plate": "b"}))  # FIXTURE ONLY
+    return doc

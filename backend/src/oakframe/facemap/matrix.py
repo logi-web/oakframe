@@ -18,8 +18,9 @@ def word(words, v):
 
 
 def match_part(part, members):
-    """The drawn member whose centreline this part lies on."""
-    p = part.axis_point()
+    """The drawn member whose centreline segment holds this part's midpoint."""
+    a = part.axis_point()
+    p = [a[i] + part.x[i] * part.length / 2 for i in range(3)]  # the midpoint, so collinear members don't collide
     hits = []
     for i, m in enumerate(members):
         d = [e - s for s, e in zip(m.start, m.end)]
@@ -29,10 +30,10 @@ def match_part(part, members):
             continue
         w = [a - b for a, b in zip(p, m.start)]
         t = sum(a * b for a, b in zip(w, d))
-        if sum((a - t * b) ** 2 for a, b in zip(w, d)) ** 0.5 < 0.5:
+        if -0.5 <= t <= n + 0.5 and sum((a - t * b) ** 2 for a, b in zip(w, d)) ** 0.5 < 0.5:
             hits.append(i)
-    if len(hits) != 1:  # shortcut: tests the infinite line, so collinear members raise here; match on the segment if a case needs them
-        raise AssertionError(f"part at {p} matches {len(hits)} drawn members")
+    if len(hits) != 1:
+        raise AssertionError(f"part with midpoint {p} matches {len(hits)} drawn members")
     return hits[0]
 
 

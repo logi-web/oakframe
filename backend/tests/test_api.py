@@ -2,22 +2,46 @@ import pytest
 from compas_timber.errors import FeatureApplicationError
 from compas_timber.fabrication import Mortise
 from fastapi.testclient import TestClient
-from fixtures.model_b.build import FRAMES, build
+from fixtures.model_b.build import FRAMES, build, document
+from test_golden import GOLDEN
 
-from oakframe.api.app import create_app
+from oakframe.api.app import Store, create_app
+from oakframe.export.canonical import canonicalise
+from oakframe.kernel.build import write_btlx
 from oakframe.kernel.mesh import member_mesh
+from oakframe.kernel.model import build_model
+from oakframe.persistence.document import Document
+
+
+@pytest.fixture
+def api(tmp_path):
+    path = tmp_path / "frame.json"
+    return path, TestClient(create_app(Store(str(path), document)))
 
 
 @pytest.fixture(scope="module")
-def scene():
-    model, members = build()
-    return members, TestClient(create_app(model, members, FRAMES)).get("/api/scene").json()
+def scene(tmp_path_factory):
+    path = tmp_path_factory.mktemp("s") / "frame.json"
+    _, members = build()
+    return members, TestClient(create_app(Store(str(path), document))).get("/api/scene").json()
+
+
+def by_name(s):
+    return {m["name"]: m for m in s["members"]}
+
+
+def test_model_b_document_exports_the_golden_file():
+    """The drawing path (document -> kernel) and the fixture path produce the same BTLx, byte for byte."""
+    model, _, failures = build_model(document())
+    assert not failures
+    assert canonicalise(write_btlx(model)) == GOLDEN.read_text()
 
 
 def test_scene_has_every_member_and_frame(scene):
     _, s = scene
     assert [m["name"] for m in s["members"]] == ["P1", "B1", "B2"]
     assert [f["name"] for f in s["frames"]] == list(FRAMES)
+    assert s["export_error"] is None and not any(m["failures"] for m in s["members"])
 
 
 def test_meshes_are_the_cut_solids(scene):
@@ -60,3 +84,73 @@ def test_overlay_puts_each_processing_on_the_right_face(scene):
     for k, n in want.items():
         assert seen[k] == n, k
     assert seen[("P1", "Tenon")][2] == 0  # a side face, not the head
+
+
+def test_draw_a_timber_and_it_is_saved(api):
+    path, c = api
+    s = c.post("/api/members", json={"start": [3000, 0, 0], "end": [3000, 0, 2400], "width": 200, "height": 200}).json()
+    assert by_name(s)["P2"]["end"] == [3000, 0, 2400]  # vertical, so a post, numbered after P1
+    reopened = TestClient(create_app(Store(str(path), document))).get("/api/scene").json()
+    assert [m["name"] for m in reopened["members"]] == ["P1", "B1", "B2", "P2"]
+
+
+def test_two_timbers_in_a_line_both_get_their_overlay(api):
+    _, c = api
+    s = c.post("/api/members", json={"start": [3000, 0, 2500], "end": [6000, 0, 2500], "width": 200, "height": 200}).json()
+    assert s["export_error"] is None and by_name(s)["B3"]["overlay"] and by_name(s)["B1"]["overlay"]
+
+
+def test_moving_a_timber_out_of_its_joint_shows_red_and_does_not_crash(api):
+    _, c = api
+    b1 = by_name(c.get("/api/scene").json())["B1"]
+    s = c.patch(f"/api/members/{b1['id']}", json={"start": [0, 0, 3500], "end": [3000, 0, 3500]}).json()
+    assert by_name(s)["B1"]["failures"]  # the corner joint can no longer be made
+    assert by_name(s)["B1"]["start"] == [0, 0, 3500]
+
+
+def test_section_change_keeps_the_joint(api):
+    _, c = api
+    b2 = by_name(c.get("/api/scene").json())["B2"]
+    s = c.patch(f"/api/members/{b2['id']}", json={"height": 300}).json()  # the deeper-top-plate case phase 1 tested
+    assert by_name(s)["B2"]["height"] == 300
+    assert s["export_error"] is None
+
+
+def test_deleting_a_member_drops_its_joint_and_never_reuses_its_id(api):
+    path, c = api
+    p1 = by_name(c.get("/api/scene").json())["P1"]
+    s = c.delete(f"/api/members/{p1['id']}").json()
+    assert [m["name"] for m in s["members"]] == ["B1", "B2"]
+    assert not any(m["failures"] for m in s["members"])
+    assert Document.from_json(path.read_text()).joints == []
+    s = c.post("/api/members", json={"start": [0, 0, 0], "end": [0, 0, 2400], "width": 200, "height": 200}).json()
+    assert by_name(s)["P1"]["id"] != p1["id"]
+
+
+@pytest.mark.parametrize("body", [
+    {"start": [0, 0, 0], "end": [0, 0, 10], "width": 200, "height": 200},    # too short
+    {"start": [0, 0, 0], "end": [0, 0, 2400], "width": 0, "height": 200},    # no section
+    {"start": [0, 0, 0], "end": [0, 0, 1e9], "width": 200, "height": 200},   # off the site
+    {"start": [0, 0], "end": [0, 0, 2400], "width": 200, "height": 200},     # not a point
+])
+def test_bad_timbers_refused(api, body):
+    path, c = api
+    before = path.read_text()
+    assert c.post("/api/members", json=body).status_code == 422
+    assert path.read_text() == before
+
+
+def test_unknown_member_and_bad_edit_refused(api):
+    path, c = api
+    assert c.delete("/api/members/nope").status_code == 404
+    b1 = by_name(c.get("/api/scene").json())["B1"]
+    before = path.read_text()
+    assert c.patch(f"/api/members/{b1['id']}", json={"end": [10, 0, 2500]}).status_code == 422  # 10 mm long
+    assert path.read_text() == before
+
+
+def test_document_round_trip_and_unknown_schema():
+    doc = document()
+    assert Document.from_json(doc.to_json()) == doc
+    with pytest.raises(ValueError):
+        Document.from_json(doc.to_json().replace('"schema": 1', '"schema": 99'))

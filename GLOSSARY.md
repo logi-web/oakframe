@@ -67,6 +67,8 @@ Status: **V** = verified against the installed source or the spec PDF (citation 
 | Term | Meaning |
 |---|---|
 | Elevation (viewport) | The true-shape view of one wall or bent: orthographic, square to its frame plane, seen from outside the building. In Model B: "wall X", "wall Y". |
+| Section (of a timber) | Written depth × thickness: depth in the wall plane, thickness across it. A 150 × 100 brace is 150 deep in the wall and 100 thick. Code: `height` × `width` (C81). |
+| Frame document | The saved frame: walls/bents, timbers, joints (`persistence/document.py`). Source of truth; the compas model is rebuilt from it (C82). |
 | `B1`, `B2` | The two wall plates of the corner joint, lapped to each other (`plate_x`, `plate_y` in the phase 0 spike). In the Model B fixture B2 sits on top. |
 | Top plate (of a lapped corner) | The plate that sits on top, lapped from below. **Default: the plate on the longer wall sits on top** (wall length, not the length of one plate piece). **The carpenter can override it per corner**, stored with the joint. Never inferred from drawing direction (decided 2026-12-08). Equal-length walls: the front wall's plate goes on top (needs the building datum to mark which wall is the front). Code: `top_plate`, which the kernel turns into `LLapJoint(flip_lap_side=…)`. |
 | `P1` | The corner post, tenoned up into the plates. |

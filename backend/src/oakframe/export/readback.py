@@ -77,7 +77,7 @@ def read(xml):
         procs = tuple(
             Processing(etree.QName(e).localname, int(e.get("ReferencePlaneID")), _start_x(e),
                        {etree.QName(c).localname: c.text for c in e if isinstance(c.tag, str)})
-            for e in p.find("b:Processings", NS)
+            for e in p.iterfind("b:Processings/*", NS)  # a part with no cuts has no Processings element
             if isinstance(e.tag, str))
         parts.append(Part(float(p.get("Length")), float(p.get("Height")), float(p.get("Width")),
                           _xyz(pos.find("b:ReferencePoint", NS)), _unit(_xyz(pos.find("b:XVector", NS))), _unit(_xyz(pos.find("b:YVector", NS))), procs))

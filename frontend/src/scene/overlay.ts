@@ -54,6 +54,7 @@ export function overlayObject(members: Member[]): THREE.Group {
   const group = new THREE.Group();
   for (const m of members) {
     const o = m.overlay;
+    if (!o) continue; // no export, so nothing to show: the status line says why
     for (const s of o.sides) group.add(sideLabel(s, o.xaxis, o.length));
     group.add(new THREE.ArrowHelper(new THREE.Vector3(...o.xaxis), new THREE.Vector3(...o.origin),
       Math.min(600, o.length / 3), INK, 80, 50));
