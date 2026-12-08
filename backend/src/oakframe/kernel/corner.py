@@ -49,6 +49,14 @@ class CornerTenonThroughLap(Joint):
 
     def _make_helpers(self):
         post, a, b = self.elements
+        # the shape this joint is written for; anything else is refused, not exported (phase 4 review finding 4)
+        if abs(post.centerline.direction[2]) < 0.99999:  # within ~0.25 degrees of plumb
+            raise BeamJoiningError(self.elements, self, debug_info="the post must be vertical")
+        da, db = a.centerline.direction, b.centerline.direction
+        if abs(da[2]) > 1e-5 or abs(db[2]) > 1e-5:
+            raise BeamJoiningError(self.elements, self, debug_info="both plates must be level")
+        if abs(da[0] * db[0] + da[1] * db[1]) > 1e-5:
+            raise BeamJoiningError(self.elements, self, debug_info="the plates must meet square")
         lap = LLapJoint(a, b)
         # LLapJoint picks the lapped face from a.direction x b.direction (phase 0.5 F1): set it from the choice instead.
         a_lapped_from_top = a.ref_sides[lap.ref_side_index_a].normal[2] > 0

@@ -30,7 +30,7 @@
 
 The saved document matched every step. There were no console errors.
 
-Tests (`backend/tests/test_api.py`, 165 in the suite):
+Tests (`backend/tests/test_api.py`, 173 in the suite):
 - The Model B *document* exports the golden BTLx byte for byte, so the drawing path equals the fixture path.
 - Drawing saves, and reopening the store gives the same frame.
 - Two timbers drawn end to end both get their overlay. `match_part` now matches the part's midpoint on the
@@ -39,6 +39,19 @@ Tests (`backend/tests/test_api.py`, 165 in the suite):
 - Delete drops the joint, and ids aren't reused.
 - Bad input (too short, no section, off the site, not a point, unknown id) is refused with nothing saved.
 - The document round-trips through JSON, and an unknown schema is refused.
+
+## Review (fresh context) and fixes
+
+| # | Finding | Fix |
+|---|---|---|
+| 1 | **Some drags locked the carpenter out of the frame for good.** Sloping a plate, laying the post down, standing a plate up, or putting B2 on B1 raised an exception that compas doesn't catch. The edit had already been saved, so the frame wouldn't open again, even after a restart. Reproduced by running it. | `build_model` runs compas's joinery passes itself, in the same order, catching every exception per joint, so those members go red. An edit is applied to a copy and built, and it only becomes the document once it has been built and saved. Six such edits are tests now. |
+| 2 | An empty frame broke the cameras, so the first timber couldn't be drawn | Default framing box. Checked: delete everything, reload, draw a post. |
+| 3 | Two timbers on top of each other wiped every member's overlay | Only the ambiguous parts lose theirs (tested) |
+| 4 | The corner joint accepted a leaning post or plates not square in plan, and wrote a BTLx for a shape it isn't written for | It refuses them: post vertical, plates level and square (tested) |
+| 5 | A click on a handle where another timber's end sits did nothing | The click selects |
+| 6 | Releasing a drag off the canvas left it armed | Pointer capture |
+| 7 | A failed save left memory and disk out of step | Same copy-then-commit as finding 1 (tested) |
+| — | GPU memory grew with every edit | Old geometry and textures are disposed |
 
 ## Decisions taken (tell me to change any)
 

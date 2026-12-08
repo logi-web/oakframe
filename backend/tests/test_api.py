@@ -154,3 +154,42 @@ def test_document_round_trip_and_unknown_schema():
     assert Document.from_json(doc.to_json()) == doc
     with pytest.raises(ValueError):
         Document.from_json(doc.to_json().replace('"schema": 1', '"schema": 99'))
+
+
+@pytest.mark.parametrize("name,change", [
+    ("B1", {"end": [3000, 0, 3000]}),          # a sloping plate
+    ("B1", {"end": [0, 0, 5500]}),             # a plate stood up
+    ("P1", {"end": [2400, 0, 0]}),             # a post laid down
+    ("B2", {"end": [3000, 0, 2500]}),          # B2 on top of B1
+    ("P1", {"end": [500, 0, 2600]}),           # a leaning post: the joint isn't written for it
+    ("B1", {"end": [2121, 2121, 2500]}),       # plates not square in plan
+])
+def test_an_edit_that_breaks_the_joint_never_locks_the_frame(api, name, change):
+    """Phase 4 review finding 1: these used to raise out of process_joinery after the edit was saved, so the frame
+    could never be opened again. Now the joint's members go red and the frame still opens, also after a restart."""
+    path, c = api
+    m = by_name(c.get("/api/scene").json())[name]
+    r = c.patch(f"/api/members/{m['id']}", json=change)
+    assert r.status_code == 200
+    assert by_name(r.json())[name]["failures"]
+    assert TestClient(create_app(Store(str(path), document))).get("/api/scene").status_code == 200
+
+
+def test_two_timbers_on_top_of_each_other_cost_only_their_own_overlay(api):
+    _, c = api
+    body = {"start": [3000, 0, 0], "end": [3000, 0, 2400], "width": 200, "height": 200}
+    c.post("/api/members", json=body)
+    s = c.post("/api/members", json=body).json()
+    assert s["export_error"] is None
+    assert by_name(s)["B1"]["overlay"] and by_name(s)["P1"]["overlay"]
+    assert by_name(s)["P2"]["overlay"] is None and by_name(s)["P3"]["overlay"] is None
+
+
+def test_an_edit_that_cannot_be_saved_changes_nothing(api, monkeypatch):
+    path, c = api
+    before = c.get("/api/scene").json()
+    monkeypatch.setattr(Document, "save", lambda self, p: (_ for _ in ()).throw(OSError("disk full")))
+    with pytest.raises(OSError):
+        c.post("/api/members", json={"start": [3000, 0, 0], "end": [3000, 0, 2400], "width": 200, "height": 200})
+    monkeypatch.undo()
+    assert c.get("/api/scene").json() == before

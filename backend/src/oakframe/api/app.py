@@ -1,5 +1,6 @@
 """Thin HTTP layer over the frame document. Every edit is validated here (trust boundary), saved at once, and
 answered with the rebuilt scene, so the viewport never holds state the server doesn't."""
+import copy
 import os
 import threading
 from dataclasses import asdict
@@ -54,8 +55,11 @@ def scene(doc):
         ids = list(beams)
         lines = [SimpleNamespace(start=list(b.centerline.start), end=list(b.centerline.end)) for b in beams.values()]
         for p in read(xml):
-            overlays[ids[match_part(p, lines)]] = part_overlay(p)
-    except (RuntimeError, AssertionError) as e:  # the drawing still shows; the overlay and export say why not
+            try:
+                overlays[ids[match_part(p, lines)]] = part_overlay(p)
+            except AssertionError:  # e.g. two timbers drawn on top of each other: only they lose the overlay
+                pass
+    except RuntimeError as e:  # the drawing still shows; the overlay and export say why not
         export_error = str(e)
     members = []
     for m in doc.members:
@@ -85,14 +89,21 @@ class Store:
         return self._scene
 
     def edit(self, change):
+        """Change a copy, build its scene, save it, and only then make it the document: an edit that can't be
+        built or saved leaves memory and disk as they were."""
         with self.lock:
+            doc = copy.deepcopy(self.doc)
             try:
-                change(self.doc)
+                change(doc)
             except KeyError as e:
                 raise HTTPException(404, f"no member {e.args[0]}")
-            self.doc.save(self.path)
-            self._scene = None
-            return self.scene()
+            try:
+                built = scene(doc)
+            except Exception as e:  # never save a document that can't be shown: it would lock the carpenter out
+                raise HTTPException(422, f"that change can't be built: {e}")
+            doc.save(self.path)
+            self.doc, self._scene = doc, built
+            return built
 
 
 def create_app(store):

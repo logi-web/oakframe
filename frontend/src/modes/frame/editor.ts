@@ -107,6 +107,7 @@ export class Editor {
       if (this.host.view.toScreen(v3(m[end])).distanceTo(mouse) < SNAP_PX) {
         this.drag = { id: m.id, end };
         this.host.view.controls.enabled = false; // the press moves the end, not the view
+        this.host.view.renderer.domElement.setPointerCapture(e.pointerId); // released off the canvas still ends it
         return;
       }
     }
@@ -134,8 +135,11 @@ export class Editor {
     if (this.drag) {
       const { id, end } = this.drag, s = this.snapped(e);
       this.cancel();
-      if (s && !click) await this.host.change(id, { [end]: mm(s.p) });
-      return;
+      if (!click) {
+        if (s) await this.host.change(id, { [end]: mm(s.p) });
+        return;
+      }
+      // a click on a handle selects whatever is there, e.g. the next timber whose end sits on it
     }
     if (!click) return; // that was a pan or an orbit
     if (this.tool === "select") return this.select(this.host.view.pick(e));

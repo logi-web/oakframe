@@ -63,6 +63,8 @@ export class View {
   /** Replace the drawn members. The first call also frames the camera and lays the floor grid. */
   setMembers(members: Member[]) {
     const first = this.members.children.length === 0 && this.box.isEmpty();
+    dispose(this.members);
+    dispose(this.overlay);
     this.members.clear();
     for (const m of members) this.members.add(memberObject(m));
     const visible = this.overlay.visible;
@@ -72,6 +74,8 @@ export class View {
     this.scene.add(this.overlay);
     if (!first) return;
     this.box.setFromObject(this.members);
+    // an empty frame still needs a working camera to draw the first timber in (review finding 2)
+    if (this.box.isEmpty()) this.box.set(new THREE.Vector3(-3000, -3000, 0), new THREE.Vector3(3000, 3000, 3000));
     const size = this.box.getSize(new THREE.Vector3());
     const grid = new THREE.GridHelper(Math.ceil(Math.max(size.x, size.y) * 2 / 1000) * 1000, 20, 0xb5a789, 0xd8cfbb);
     grid.rotation.x = Math.PI / 2; // GridHelper lies in XZ; the framing floor is XY
@@ -179,4 +183,16 @@ export class View {
     (cam as THREE.PerspectiveCamera | THREE.OrthographicCamera).updateProjectionMatrix();
     this.controls.update();
   }
+}
+
+/** Free the GPU buffers and label textures of everything under a group before it is rebuilt. */
+function dispose(g: THREE.Object3D) {
+  g.traverse((o) => {
+    const m = o as THREE.Mesh;
+    m.geometry?.dispose();
+    for (const mat of [m.material ?? []].flat() as THREE.Material[]) {
+      (mat as THREE.MeshBasicMaterial).map?.dispose();
+      mat.dispose();
+    }
+  });
 }

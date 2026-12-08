@@ -2,6 +2,7 @@
 the viewport shows those members red (C40)."""
 from compas.geometry import Line, Point
 from compas_timber.elements import Beam
+from compas_timber.errors import BeamJoiningError
 from compas_timber.model import TimberModel
 
 from .build import MM
@@ -24,7 +25,30 @@ def build_model(doc):
         except Exception as e:  # a joint that can't even be set up (bad parameters, wrong shape): its members go red
             for k in j.members:
                 failures.setdefault(k, []).append(f"{j.kind}: {e}")
-    for e in model.process_joinery():
+    for e in _process_joinery(model):
         for b in e.beams or []:
             failures.setdefault(by_beam[id(b)], []).append(f"{type(e.joint).__name__}: {e.debug_info}")
     return model, beams, failures
+
+
+def _process_joinery(model):
+    """compas's process_joinery (model.py:692-740) in the same order (clear all, extend all, then all features),
+    but catching every exception per joint: compas lets some escape (a ValueError from a joint's setup, a TypeError
+    from LLapJoint on parallel plates), and one escaping would stop the frame being served at all (C82)."""
+    errors, extended = [], []
+    for joint in model.joints:
+        joint.clear_extensions()
+        joint.clear_features()
+    for joint in model.joints:
+        try:
+            joint.check_elements_compatibility(joint.elements)
+            joint.add_extensions()
+            extended.append(joint)
+        except Exception as e:
+            errors.append(e if isinstance(e, BeamJoiningError) else BeamJoiningError(joint.elements, joint, debug_info=str(e)))
+    for joint in extended:
+        try:
+            joint.add_features()
+        except Exception as e:
+            errors.append(e if isinstance(e, BeamJoiningError) else BeamJoiningError(joint.elements, joint, debug_info=str(e)))
+    return errors
