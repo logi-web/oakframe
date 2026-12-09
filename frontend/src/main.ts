@@ -168,12 +168,18 @@ const toolButtons = [
   el(tools, "Draw timber", () => setTool("draw", toolButtons[1]), "In a flat view (Front, Top, …): click the start, then the end; nodes and timbers snap"),
   el(tools, "Measure", () => setTool("measure", toolButtons[2]), "Click two nodes: see the distance, type one to move the second node"),
 ];
-// pictorial: a pencil drawing a centreline from one node to the next
-toolButtons[1].innerHTML = `<svg width="22" height="22" viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.2">`
-  + `<line x1="2.5" y1="17.5" x2="11" y2="9" stroke-dasharray="2 1.5"/><rect x="1" y="16" width="3" height="3" fill="currentColor"/>`
-  + `<path d="M11 9 L16.5 3.5 L18.5 5.5 L13 11 Z" fill="#e8c27a"/><path d="M11 9 L10 12 L13 11" fill="currentColor"/></svg>`;
-toolButtons[1].ariaLabel = "Draw timber";
-toolButtons[1].classList.add("icon");
+// pictorial tool buttons: an arrow pointer, a pencil, a ruler; each keeps its name for screen readers
+const ICONS = [
+  ["Select", `<path d="M5 2 L5 16 L8.5 12.5 L11 18 L13 17 L10.5 11.5 L15 11.5 Z" fill="#fffdf8"/>`],
+  ["Draw timber", `<path d="M4 16 L14 6 L16.5 8.5 L6.5 18.5 L3 19.5 Z" fill="#e8c27a"/><path d="M14 6 L15.5 4.5 L18 7 L16.5 8.5" fill="#d98b8b"/><path d="M4 16 L3 19.5 L6.5 18.5" fill="currentColor"/>`],
+  ["Measure", `<path d="M2 13 L13 2 L18 7 L7 18 Z" fill="#e8c27a"/><path d="M5.5 9.5 L7.5 11.5 M8 7 L9.5 8.5 M10.5 4.5 L12.5 6.5 M13 12 L11 10" />`],
+];
+ICONS.forEach(([name, svg], i) => {
+  const b = toolButtons[i];
+  b.innerHTML = `<svg width="22" height="22" viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round">${svg}</svg>`;
+  b.ariaLabel = name;
+  b.classList.add("icon");
+});
 press(toolButtons, toolButtons[0]);
 
 // The six standard drawing views, as in a CAD orientation panel: each is a plane, seen square on, with its x and y
