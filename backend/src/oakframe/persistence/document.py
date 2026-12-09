@@ -16,6 +16,7 @@ MIN_LENGTH = 50.0  # mm: shorter than any real timber, longer than a double clic
 END_GAP = 1.0      # mm: a node on a timber must sit at least this far from its ends
 MERGE = 0.5        # mm: a drawn point this close to a node is that node
 LOCK = 0.01        # mm: how far a post may be off plumb, or a beam off level, end to end
+BRACE_RULE = "a brace slopes and closes a triangle: start and end it on two timbers that meet at a corner"
 
 
 def _sub(a, b):
@@ -155,20 +156,31 @@ class Document:
             type = "post" if math.hypot(v[0], v[1]) <= LOCK else "beam" if abs(v[2]) <= LOCK else "brace"
         if type not in TYPES:
             raise ValueError(f"unknown timber type {type!r}")
+        corner = self._corner(a, b)
+        if type == "brace" and not (self._slopes(pa, pb) and corner):
+            raise ValueError(BRACE_RULE)
         dd, dt = DEFAULT_SIZE[type]
         e = Edge(self._id("m"), self._name(PREFIX[type], {x.name for x in self.edges}), a, b, type,
                  float(depth or dd), float(thickness or dt))
         self.edges.append(e)
-        # a brace between two timbers that meet at a corner is set out from that corner (N1-N4-N5)
-        na, nb = self.node(a), self.node(b)
-        if na.on and nb.on:
-            ea, eb = self.edge(na.on), self.edge(nb.on)
-            shared = {ea.a, ea.b} & {eb.a, eb.b}
-            if len(shared) == 1:
-                corner = shared.pop()
-                self._anchor(a, corner)
-                self._anchor(b, corner)
+        if corner:  # a timber between two timbers that meet at a corner is set out from that corner (N1-N4-N5)
+            self._anchor(a, corner)
+            self._anchor(b, corner)
         return e
+
+    def _corner(self, a, b):
+        """The one node shared by the timbers nodes a and b sit on, if both sit on timbers that meet there; else None."""
+        na, nb = self.node(a), self.node(b)
+        if not (na.on and nb.on):
+            return None
+        ea, eb = self.edge(na.on), self.edge(nb.on)
+        shared = {ea.a, ea.b} & {eb.a, eb.b}
+        return shared.pop() if len(shared) == 1 else None
+
+    @staticmethod
+    def _slopes(pa, pb):
+        v = _sub(pb, pa)
+        return math.hypot(v[0], v[1]) > LOCK and abs(v[2]) > LOCK
 
     def change_edge(self, eid, type=None, depth=None, thickness=None, length=None):
         if length is not None:
@@ -178,6 +190,8 @@ class Document:
         if type is not None and type != e.type:
             if type not in TYPES:
                 raise ValueError(f"unknown timber type {type!r}")
+            if type == "brace" and not (self._slopes(self.position(e.a), self.position(e.b)) and self.setout(eid)):
+                raise ValueError(BRACE_RULE)
             changes.update(type=type, name=self._name(PREFIX[type], {x.name for x in self.edges if x.id != eid}))
         self.edges[self.edges.index(e)] = replace(e, **changes)
 
@@ -199,6 +213,9 @@ class Document:
 
     def delete_edge(self, eid):
         e = self.edge(eid)
+        for g in self.edges:
+            if g.type == "brace" and eid in (self.node(g.a).on, self.node(g.b).on):
+                raise ValueError(f"{g.name} is braced against {e.name}: delete {g.name} first")
         for n in list(self.nodes):  # nodes on this timber stay where they are, as free nodes
             if n.on == eid:
                 self.nodes[self.nodes.index(n)] = Node(n.id, n.name, point=self.position(n.id))
@@ -329,6 +346,26 @@ class Document:
             v = _unit(_sub(doc.position(b), doc.position(a)))
             t = "post" if abs(v[2]) > 0.999 else "beam" if abs(v[2]) < 0.001 else "brace"
             doc.edges.append(Edge(m["id"], m["name"], a, b, t, float(m["height"]), float(m["width"])))
+        # a brace's ends were free points: put each one that lies on another timber's centreline onto that timber
+        used = lambda nid: sum(nid in (g.a, g.b) for g in doc.edges)
+        for e in [g for g in doc.edges if g.type == "brace"]:
+            for nid in (e.a, e.b):
+                p = doc.position(nid)
+                for h in doc.edges:
+                    if h.type == "brace" or used(nid) > 1:
+                        continue
+                    ha, hb = doc.position(h.a), doc.position(h.b)
+                    u = _unit(_sub(hb, ha))
+                    t = _dot(_sub(p, ha), u)
+                    foot = tuple(c + k * t for c, k in zip(ha, u))
+                    if END_GAP <= t <= _len(_sub(hb, ha)) - END_GAP and _len(_sub(p, foot)) < MERGE:
+                        n = doc.node(nid)
+                        doc.nodes[doc.nodes.index(n)] = Node(n.id, n.name, on=h.id, origin=h.a, distance=t)
+                        break
+            corner = doc._corner(e.a, e.b)
+            if corner:
+                doc._anchor(e.a, corner)
+                doc._anchor(e.b, corner)
         doc.joints = [JointRef(j["kind"], tuple(j["members"]), j["params"]) for j in d["joints"]]
         return doc
 

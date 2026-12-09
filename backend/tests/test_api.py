@@ -175,8 +175,7 @@ def test_type_and_size_change(api):
     s = c.patch(f"/api/edges/{br['id']}", json={"depth": 175, "thickness": 125}).json()
     assert (by_name(s)["Br1"]["depth"], by_name(s)["Br1"]["thickness"]) == (175, 125)
     b1 = by_name(s)["B1"]
-    s = c.patch(f"/api/edges/{b1['id']}", json={"type": "brace"}).json()   # any timber may be a brace
-    assert by_name(s)["Br2"]["id"] == b1["id"]  # renamed with its type, same timber
+    assert c.patch(f"/api/edges/{b1['id']}", json={"type": "brace"}).status_code == 422  # a level timber is no brace
 
 
 def test_two_timbers_in_a_line_both_get_their_overlay(api):
@@ -230,12 +229,19 @@ def test_section_change_keeps_the_joint(api):
 def test_deleting_a_timber_frees_the_nodes_on_it_and_drops_its_joint(api):
     path, c = api
     s = brace(c)
-    p1, foot = by_name(s)["P1"], by_name(s)["Br1"]["a"]
-    at = node(s, next(n["name"] for n in s["nodes"] if n["id"] == foot))["point"]
-    s = c.delete(f"/api/edges/{p1['id']}").json()
-    assert [m["name"] for m in s["members"]] == ["B1", "B2", "Br1"]
-    assert next(n for n in s["nodes"] if n["id"] == foot)["point"] == at  # the brace foot stays put
+    p1, br = by_name(s)["P1"], by_name(s)["Br1"]
+    r = c.delete(f"/api/edges/{p1['id']}")                     # a brace can't lose a side of its triangle
+    assert r.status_code == 422 and "Br1" in r.json()["detail"]
+    c.delete(f"/api/edges/{br['id']}")
+    b1 = by_name(c.get("/api/scene").json())["B1"]
+    s = post(c, {"on": b1["id"], "point": [1500, 0, 2500]}, {"point": [1500, 0, 0]}).json()  # a post under B1
+    head = by_name(s)["P2"]["a"]
+    at = node(s, next(n["name"] for n in s["nodes"] if n["id"] == head))["point"]
+    s = c.delete(f"/api/edges/{b1['id']}").json()
+    assert [m["name"] for m in s["members"]] == ["P1", "B2", "P2"]
+    assert next(n for n in s["nodes"] if n["id"] == head)["point"] == at  # the post's head stays put
     assert Document.from_json(path.read_text()).joints == []
+    c.delete(f"/api/edges/{p1['id']}")
     s = post(c, {"point": [0, 0, 0]}, {"point": [0, 0, 2400]}).json()
     assert by_name(s)["P1"]["id"] != p1["id"]  # ids are never reused
 
@@ -348,3 +354,35 @@ def test_length_refused_where_it_cannot_be_typed(api):
     assert c.patch(f"/api/edges/{b1['id']}", json={"length": 500}).status_code == 422    # the brace foot would fall off B1
     assert c.patch(f"/api/edges/{b1['id']}", json={"length": 0}).status_code == 422
     assert path.read_text() == before
+
+
+@pytest.mark.parametrize("a,b", [
+    ({"point": [1000, 0, 0]}, {"point": [2000, 0, 1500]}),       # sloping, in mid-air
+    ({"on": "P1", "point": [0, 0, 1900]}, {"point": [600, 0, 2800]}),   # one end on a timber, one in the air
+    ({"on": "P1", "point": [0, 0, 1900]}, {"on": "B1", "point": [600, 0, 2500]}, ),  # this one is a brace
+])
+def test_a_sloping_timber_must_close_a_corner_triangle(api, a, b):
+    path, c = api
+    ids = {m["name"]: m["id"] for m in c.get("/api/scene").json()["members"]}
+    for end in (a, b):
+        if "on" in end:
+            end["on"] = ids[end["on"]]
+    before = path.read_text()
+    r = c.post("/api/edges", json={"a": a, "b": b})
+    if "on" in a and "on" in b:
+        assert r.status_code == 200 and by_name(r.json())["Br1"]["brace"]
+    else:
+        assert r.status_code == 422 and "corner" in r.json()["detail"] and path.read_text() == before
+
+
+def test_phase_4_braces_are_migrated_onto_their_corner():
+    """A schema 1 brace whose ends lie on the post's and plate's centrelines opens as a set-out brace."""
+    import json
+    v1 = {"schema": 1, "next_id": 5, "frames": [], "joints": [], "members": [
+        {"id": "m1", "name": "P1", "start": [0, 0, 0], "end": [0, 0, 2500], "width": 200, "height": 200},
+        {"id": "m2", "name": "B1", "start": [0, 0, 2500], "end": [3000, 0, 2500], "width": 200, "height": 200},
+        {"id": "m4", "name": "Br1", "start": [0, 0, 1900], "end": [600, 0, 2500], "width": 100, "height": 150}]}
+    doc = Document.from_json(json.dumps(v1))
+    b = doc.brace("m4")
+    assert b and b["drop"] == pytest.approx(600) and b["run"] == pytest.approx(600)
+    doc.validate()

@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { addEdge, changeEdge, deleteEdge, fetchScene, moveNode, setBrace, type Lock, type Member, type Node, type Vec3, type Scene, type TimberType } from "./api/scene";
+import { addEdge, changeEdge, deleteEdge, fetchScene, moveNode, setBrace, type Lock, type Member, type Node, type Vec3, type Scene } from "./api/scene";
 import { Editor, type Tool } from "./modes/frame/editor";
 import { View } from "./scene/view";
 
@@ -82,12 +82,8 @@ function fillPanel(m: Member | undefined) {
   panel.hidden = !m;
   if (!m) return;
   const h = document.createElement("h2");
-  h.textContent = `${m.name} · oak`;
+  h.textContent = `${m.name} · ${m.type} · oak`; // the type follows the shape: plumb post, level beam, triangle brace
   panel.appendChild(h);
-  const types = row();
-  const typeButtons = (["post", "beam", "brace"] as TimberType[]).map((t) =>
-    el(types, t, () => attempt(() => changeEdge(m.id, { type: t })), `Make this timber a ${t}`));
-  press(typeButtons, typeButtons[["post", "beam", "brace"].indexOf(m.type)]);
   const size = row();
   numberBox(size, m.depth, "depth, mm", (v) => attempt(() => changeEdge(m.id, { depth: v })));
   size.append(" × ");
