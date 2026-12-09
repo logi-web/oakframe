@@ -172,7 +172,7 @@ const toolButtons = [
 const ICONS = [
   ["Select", `<path d="M5 2 L5 16 L8.5 12.5 L11 18 L13 17 L10.5 11.5 L15 11.5 Z" fill="#fffdf8"/>`],
   ["Draw timber", `<path d="M4 16 L14 6 L16.5 8.5 L6.5 18.5 L3 19.5 Z" fill="#e8c27a"/><path d="M14 6 L15.5 4.5 L18 7 L16.5 8.5" fill="#d98b8b"/><path d="M4 16 L3 19.5 L6.5 18.5" fill="currentColor"/>`],
-  ["Measure", `<path d="M2 13 L13 2 L18 7 L7 18 Z" fill="#e8c27a"/><path d="M5.5 9.5 L7.5 11.5 M8 7 L9.5 8.5 M10.5 4.5 L12.5 6.5 M13 12 L11 10" />`],
+  ["Measure", `<g transform="rotate(-40 10 10)"><rect x="0.5" y="6.5" width="19" height="7" rx="0.8" fill="#e8c27a"/><path d="M3 6.5 L3 10.5 M5 6.5 L5 8.7 M7 6.5 L7 8.7 M9 6.5 L9 10.5 M11 6.5 L11 8.7 M13 6.5 L13 8.7 M15 6.5 L15 10.5 M17 6.5 L17 8.7" stroke-width="0.9"/></g>`],
 ];
 ICONS.forEach(([name, svg], i) => {
   const b = toolButtons[i];
