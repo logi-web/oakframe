@@ -2,9 +2,9 @@
 from dataclasses import dataclass
 from typing import Optional
 
-TYPES = ("post", "beam", "brace")
-PREFIX = {"post": "P", "beam": "B", "brace": "Br"}  # B1/B2 stay the Model B plates (GLOSSARY)
-DEFAULT_SIZE = {"post": (200.0, 200.0), "beam": (200.0, 200.0), "brace": (150.0, 100.0)}  # depth x thickness
+TYPES = ("post", "beam", "brace", "rafter")
+PREFIX = {"post": "P", "beam": "B", "brace": "Br", "rafter": "R"}  # B1/B2 stay the Model B plates (GLOSSARY)
+DEFAULT_SIZE = {"post": (200.0, 200.0), "beam": (200.0, 200.0), "brace": (150.0, 100.0), "rafter": (150.0, 75.0)}  # depth x thickness
 
 
 @dataclass(frozen=True)
@@ -29,7 +29,7 @@ class Edge:
     type: str
     depth: float      # in the wall plane (compas height, C81)
     thickness: float  # across it (compas width)
-    lock: str = "drop"  # brace set-out: which of drop / run / angle stays put when another is typed
+    lock: str = "drop"  # which set-out value stays put when another is typed: brace drop/run/angle, rafter pitch/run/rise
 
 
 @dataclass(frozen=True)

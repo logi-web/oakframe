@@ -41,13 +41,13 @@ class End(BaseModel):
 class EdgeIn(BaseModel):
     a: End
     b: End
-    type: Optional[Literal["post", "beam", "brace"]] = None
+    type: Optional[Literal["post", "beam", "brace", "rafter"]] = None
     depth: Optional[Size] = None
     thickness: Optional[Size] = None
 
 
 class EdgePatch(BaseModel):
-    type: Optional[Literal["post", "beam", "brace"]] = None
+    type: Optional[Literal["post", "beam", "brace", "rafter"]] = None
     depth: Optional[Size] = None
     thickness: Optional[Size] = None
     length: Optional[Annotated[float, Field(allow_inf_nan=False, gt=0, le=20_000)]] = None
@@ -62,6 +62,13 @@ class BracePatch(BaseModel):
     run: Optional[Annotated[float, Field(allow_inf_nan=False, gt=0, le=20_000)]] = None
     angle: Optional[Annotated[float, Field(allow_inf_nan=False, gt=0, lt=180)]] = None
     lock: Optional[Literal["drop", "run", "angle"]] = None
+
+
+class PitchPatch(BaseModel):
+    pitch: Optional[Annotated[float, Field(allow_inf_nan=False, gt=0, lt=90)]] = None
+    run: Optional[Annotated[float, Field(allow_inf_nan=False, gt=0, le=20_000)]] = None
+    rise: Optional[Annotated[float, Field(allow_inf_nan=False, gt=0, le=20_000)]] = None
+    lock: Optional[Literal["pitch", "run", "rise"]] = None
 
 
 class NodePatch(BaseModel):
@@ -94,7 +101,7 @@ def scene(doc):
                         "length": sum((q - p) ** 2 for p, q in zip(m.start, m.end)) ** 0.5,
                         "cut_length": beams[m.id].blank_length,  # end of joint to end of joint: BTLx Part Length
                         "straight": straight, "straighten": options,
-                        "brace": doc.brace(e.id), **mesh, "overlay": overlays.get(m.id)})
+                        "brace": doc.brace(e.id), "pitch": doc.pitch(e.id), **mesh, "overlay": overlays.get(m.id)})
     nodes = [{"id": n.id, "name": n.name, "point": doc.position(n.id), "on": n.on, "origin": n.origin} for n in doc.nodes]
     return {"members": members, "nodes": nodes, "frames": [asdict(f) for f in doc.frames], "export_error": export_error}
 
@@ -158,6 +165,10 @@ def create_app(store):
     @app.post("/api/edges/{edge_id}/straighten")
     def straighten(edge_id: str, p: StraightenIn):
         return store.edit(lambda d: d.straighten(edge_id, p.axis))
+
+    @app.patch("/api/edges/{edge_id}/pitch")
+    def set_pitch(edge_id: str, p: PitchPatch):
+        return store.edit(lambda d: d.set_pitch(edge_id, **p.model_dump(exclude_none=True)))
 
     @app.patch("/api/edges/{edge_id}/brace")
     def set_brace(edge_id: str, p: BracePatch):

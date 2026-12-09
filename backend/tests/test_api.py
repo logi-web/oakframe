@@ -252,7 +252,8 @@ def test_deleting_a_timber_frees_the_nodes_on_it_and_drops_its_joint(api):
     {"a": {"point": [0, 0, 0]}, "b": {"point": [0, 0, 1e9]}},             # off the site
     {"a": {"point": [0, 0]}, "b": {"point": [0, 0, 2400]}},               # not a point
     {"a": {}, "b": {"point": [0, 0, 2400]}},                              # neither node nor point
-    {"a": {"point": [0, 0, 0]}, "b": {"point": [0, 0, 2400]}, "type": "rafter"},
+    {"a": {"point": [0, 0, 0]}, "b": {"point": [0, 0, 2400]}, "type": "purlin"},     # no such type
+    {"a": {"point": [0, 0, 0]}, "b": {"point": [0, 0, 2400]}, "type": "rafter"},     # a plumb rafter
 ])
 def test_bad_timbers_refused(api, body):
     path, c = api
@@ -356,23 +357,56 @@ def test_length_refused_where_it_cannot_be_typed(api):
     assert path.read_text() == before
 
 
-@pytest.mark.parametrize("a,b", [
-    ({"point": [1000, 0, 0]}, {"point": [2000, 0, 1500]}),       # sloping, in mid-air
-    ({"on": "P1", "point": [0, 0, 1900]}, {"point": [600, 0, 2800]}),   # one end on a timber, one in the air
-    ({"on": "P1", "point": [0, 0, 1900]}, {"on": "B1", "point": [600, 0, 2500]}, ),  # this one is a brace
+@pytest.mark.parametrize("a,b,kind", [
+    ({"point": [1000, 0, 0]}, {"point": [2000, 0, 1500]}, "rafter"),                    # sloping, not a corner triangle
+    ({"on": "P1", "point": [0, 0, 1900]}, {"point": [600, 0, 2800]}, "rafter"),          # one end on a timber only
+    ({"on": "P1", "point": [0, 0, 1900]}, {"on": "B1", "point": [600, 0, 2500]}, "brace"),  # closes the triangle
 ])
-def test_a_sloping_timber_must_close_a_corner_triangle(api, a, b):
-    path, c = api
+def test_a_sloping_timber_is_a_brace_only_if_it_closes_a_corner_triangle(api, a, b, kind):
+    _, c = api
     ids = {m["name"]: m["id"] for m in c.get("/api/scene").json()["members"]}
     for end in (a, b):
         if "on" in end:
             end["on"] = ids[end["on"]]
+    s = c.post("/api/edges", json={"a": a, "b": b}).json()
+    new = next(m for m in s["members"] if m["id"] not in ids.values())
+    assert new["type"] == kind and new["straight"] and not new["failures"]
+    assert (new["brace"] is not None) == (kind == "brace") and (new["pitch"] is not None) == (kind == "rafter")
+    if kind == "rafter":
+        assert new["name"] == "R1" and (new["depth"], new["thickness"]) == (150, 75)
+    assert c.post("/api/edges", json={"a": {"point": [4000, 0, 0]}, "b": {"point": [5000, 0, 1000]},
+                                      "type": "brace"}).status_code == 422          # a brace needs its triangle
+
+
+def test_rafter_pitch_run_and_rise_with_one_padlock(api):
+    path, c = api
+    s = c.post("/api/edges", json={"a": {"point": [3000, 0, 2500]}, "b": {"point": [4500, 0, 3500]}}).json()
+    r = by_name(s)["R1"]
+    assert r["pitch"]["run"] == pytest.approx(1500) and r["pitch"]["rise"] == pytest.approx(1000)
+    assert r["pitch"]["pitch"] == pytest.approx(33.69, abs=0.01) and r["pitch"]["lock"] == "run"
+    url = f"/api/edges/{r['id']}/pitch"
+    p = by_name(c.patch(url, json={"pitch": 45}).json())["R1"]                 # run locked: the rise follows
+    assert p["pitch"]["run"] == pytest.approx(1500) and p["pitch"]["rise"] == pytest.approx(1500)
+    # the end fewer timbers meet at moves: both have one, so the second; the first stays on the plate
+    assert p["start"] == pytest.approx([3000, 0, 2500]) and p["end"] == pytest.approx([4500, 0, 4000])
+    c.patch(url, json={"lock": "rise"})
+    p = by_name(c.patch(url, json={"pitch": 60}).json())["R1"]                 # rise locked: the run follows
+    assert p["pitch"]["rise"] == pytest.approx(1500) and p["pitch"]["run"] == pytest.approx(1500 / 3 ** 0.5)
+    p = by_name(c.patch(url, json={"run": 1000}).json())["R1"]                 # rise locked, run typed: pitch follows
+    assert p["pitch"]["pitch"] == pytest.approx(56.31, abs=0.01)
     before = path.read_text()
-    r = c.post("/api/edges", json={"a": a, "b": b})
-    if "on" in a and "on" in b:
-        assert r.status_code == 200 and by_name(r.json())["Br1"]["brace"]
-    else:
-        assert r.status_code == 422 and "corner" in r.json()["detail"] and path.read_text() == before
+    assert c.patch(url, json={"pitch": 90}).status_code == 422
+    assert c.patch(url, json={"pitch": 30, "run": 900}).status_code == 422     # one value at a time
+    assert path.read_text() == before
+
+
+def test_old_sloping_timbers_beyond_the_straighten_limit_open_as_rafters(tmp_path):
+    import json
+    path = tmp_path / "frame.json"   # 10 degrees off plumb on a 2.5 m stick: past 5 degrees, so meant
+    path.write_text(json.dumps({"schema": 1, "next_id": 2, "frames": [], "joints": [], "members": [
+        {"id": "m1", "name": "P1", "start": [441, 0, 0], "end": [0, 0, 2500], "width": 200, "height": 200}]}))
+    m = TestClient(create_app(Store(str(path), document))).get("/api/scene").json()["members"][0]
+    assert m["type"] == "rafter" and m["name"] == "R1" and m["straight"] and not m["failures"]
 
 
 def test_phase_4_braces_are_migrated_onto_their_corner():
@@ -437,12 +471,3 @@ def test_max_lean_falls_from_20_degrees_when_short_to_5_at_2_m():
     assert [max_lean(x) for x in (100, 300, 1150, 2000, 6000)] == pytest.approx([20, 20, 12.5, 5, 5])
 
 
-def test_a_timber_further_out_than_the_limit_is_deliberate(tmp_path):
-    import json
-    path = tmp_path / "frame.json"   # a 2.5 m timber 10 degrees off plumb: past the 5 degree limit, so meant
-    path.write_text(json.dumps({"schema": 1, "next_id": 2, "frames": [], "joints": [], "members": [
-        {"id": "m1", "name": "P1", "start": [441, 0, 0], "end": [0, 0, 2500], "width": 200, "height": 200}]}))
-    c = TestClient(create_app(Store(str(path), document)))
-    p1 = by_name(c.get("/api/scene").json())["P1"]
-    assert p1["straighten"] == [] and not any("plumb" in f for f in p1["failures"])  # no button, not marked
-    assert c.post(f"/api/edges/{p1['id']}/straighten", json={"axis": "vertical"}).status_code == 422

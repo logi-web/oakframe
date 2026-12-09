@@ -14,6 +14,7 @@ Design: `docs/superpowers/specs/2026-12-08-wireframe-design.md`. Evidence: `evid
 | 6b | B1 length typed 3500: the open end N3 goes out, the corner N1 stays, joint still holds | B1 end at x = 3500 |
 | 6c | Measure tool: N2 to N1 measures 2500 | |
 | 6d | Distance typed 2700: N1 rises, the plates stay level and rise with it, the brace keeps its drop | B1 and B2 at z 2700 |
+| 6e | A rafter drawn from B1 at 35°, pitch typed 45 with run locked: rise follows to 1000; its end on B1 stays, the free end moves | rise = run · tan 45° |
 | 7 | Top view: a tie drawn from N3 to N4. The first click on N3 put the drawing plane at the plates' height, and the tie joined the existing nodes | N3, N4 not duplicated |
 | 9 | An old frame with P1 40 mm off plumb: P1 red, with a Straighten vertical button | |
 | 10 | Straightened: the foot moved under the corner (3 timbers meet there, 1 at the foot); P1 plumb, 2500 long, not red | |

@@ -45,6 +45,13 @@ const { chromium } = require('playwright');
   await type('distance', 2700);                 // N1 rises: the plates stay level and come with it
   await shot('6d_measure_typed_2700');
   await button('Select');
+  await button('Draw timber');                  // a rafter: sloping, but not a corner triangle
+  await click([1500, 0, 2700]);                 // on B1
+  r = settle(); await click([2500, 0, 3400]); await r;
+  await button('Select');
+  await click([2000, 0, 3050]);
+  await type('pitch', 45);                      // run locked: the rise follows
+  await shot('6e_rafter_pitch_45');
   await button('Top'); await p.waitForTimeout(400);
   await button('Draw timber');
   await click([3500, 0, 2700]);                 // N3, the end of B1: sets the plane at the plates' height

@@ -165,15 +165,19 @@ class Document:
         pa, pb = self.position(a), self.position(b)
         if type is None:
             v = _sub(pb, pa)
-            type = "post" if math.hypot(v[0], v[1]) <= LOCK else "beam" if abs(v[2]) <= LOCK else "brace"
+            type = "post" if math.hypot(v[0], v[1]) <= LOCK else "beam" if abs(v[2]) <= LOCK else None
+        corner = self._corner(a, b)
+        if type is None:  # sloping: a brace if it closes a corner triangle, else a rafter
+            type = "brace" if corner else "rafter"
         if type not in TYPES:
             raise ValueError(f"unknown timber type {type!r}")
-        corner = self._corner(a, b)
+        if type == "rafter" and not self._slopes(pa, pb):
+            raise ValueError("a rafter slopes: plumb is a post, level a beam")
         if type == "brace" and not (self._slopes(pa, pb) and corner):
             raise ValueError(BRACE_RULE)
         dd, dt = DEFAULT_SIZE[type]
         e = Edge(self._id("m"), self._name(PREFIX[type], {x.name for x in self.edges}), a, b, type,
-                 float(depth or dd), float(thickness or dt))
+                 float(depth or dd), float(thickness or dt), lock="run" if type == "rafter" else "drop")
         self.edges.append(e)
         if corner:  # a timber between two timbers that meet at a corner is set out from that corner (N1-N4-N5)
             self._anchor(a, corner)
@@ -213,15 +217,62 @@ class Document:
         e = self.edge(eid)
         if self.setout(eid):
             raise ValueError("a set-out brace's length follows its drop, run and angle: type one of those")
-        meets = lambda nid: sum(nid in (g.a, g.b) for g in self.edges)
-        ends = sorted((e.b, e.a), key=meets)  # stable: on a tie the second end comes first
-        movable = [n for n in ends if self.node(n).point is not None]
-        if not movable:
-            raise ValueError("both ends sit on other timbers: move those nodes instead")
-        move = movable[0]
-        keep = self.position(e.a if move == e.b else e.b)
+        keep, move = self._ends(eid)
+        keep = self.position(keep)
         u = _unit(_sub(self.position(move), keep))
         self.move_node(move, tuple(k + float(length) * c for k, c in zip(keep, u)))
+
+    def _ends(self, eid):
+        """(the end that stays, the end that moves) when a timber is edited by a typed value: the end fewer timbers meet
+        at moves (a post's foot, a beam's open end), on a tie the second end; an end sitting on another timber stays."""
+        e = self.edge(eid)
+        meets = lambda nid: sum(nid in (g.a, g.b) for g in self.edges)
+        movable = [n for n in sorted((e.b, e.a), key=meets) if self.node(n).point is not None]
+        if not movable:
+            raise ValueError("both ends sit on other timbers: move those nodes instead")
+        return (e.a if movable[0] == e.b else e.b), movable[0]
+
+    # ---- rafter pitch --------------------------------------------------------------------------------
+    def pitch(self, eid):
+        """{"pitch", "run", "rise", "lock"} of a rafter (pitch in degrees from level; run in plan, rise up), else None."""
+        e = self.edge(eid)
+        if e.type != "rafter":
+            return None
+        d = _sub(self.position(e.b), self.position(e.a))
+        run, rise = math.hypot(d[0], d[1]), abs(d[2])
+        return {"pitch": math.degrees(math.atan2(rise, run)), "run": run, "rise": rise, "lock": e.lock}
+
+    def set_pitch(self, eid, pitch=None, run=None, rise=None, lock=None):
+        """Type one of pitch / run / rise: the locked one stays and the third follows; typing the locked one keeps the
+        pitch (with the pitch locked, the run stays). The end fewer timbers meet at moves (`_ends`)."""
+        now = self.pitch(eid)
+        if now is None:
+            raise ValueError("only a rafter has a pitch")
+        e = self.edge(eid)
+        if lock is not None:
+            if lock not in ("pitch", "run", "rise"):
+                raise ValueError(f"unknown lock {lock!r}")
+            e = replace(e, lock=lock)
+            self.edges[self.edges.index(self.edge(eid))] = e
+        typed = {k: float(v) for k, v in (("pitch", pitch), ("run", run), ("rise", rise)) if v is not None}
+        if len(typed) > 1:
+            raise ValueError("type one value at a time")
+        if not typed:
+            return
+        (key, value), = typed.items()
+        keep = e.lock if key != e.lock else ("pitch" if e.lock != "pitch" else "run")
+        v = {key: value, keep: now[keep]}
+        if "pitch" in v and not 0 < v["pitch"] < 90:
+            raise ValueError("a rafter's pitch is between 0° and 90°: level is a beam, plumb a post")
+        if "rise" not in v:
+            v["rise"] = v["run"] * math.tan(math.radians(v["pitch"]))
+        if "run" not in v:
+            v["run"] = v["rise"] / math.tan(math.radians(v["pitch"]))
+        fixed, move = self._ends(eid)
+        f, m = self.position(fixed), self.position(move)
+        h = _unit((m[0] - f[0], m[1] - f[1], 0.0))
+        up = 1.0 if m[2] >= f[2] else -1.0
+        self.move_node(move, (f[0] + h[0] * v["run"], f[1] + h[1] * v["run"], f[2] + up * v["rise"]))
 
     def straighten_options(self, eid):
         """The axes a timber that isn't straight is close enough to straighten to: within max_lean of plumb or level."""
@@ -246,12 +297,8 @@ class Document:
             return
         if axis not in self.straighten_options(eid):
             raise ValueError(f"{e.name} is too far from {'plumb' if axis == 'vertical' else 'level'} to straighten")
-        meets = lambda nid: sum(nid in (g.a, g.b) for g in self.edges)
-        movable = [n for n in sorted((e.b, e.a), key=meets) if self.node(n).point is not None]
-        if not movable:
-            raise ValueError("both ends sit on other timbers: move those nodes instead")
-        move = movable[0]
-        f, m = self.position(e.a if move == e.b else e.b), self.position(move)
+        keep, move = self._ends(eid)
+        f, m = self.position(keep), self.position(move)
         self.change_edge(eid, type="post" if axis == "vertical" else "beam")
         self.move_node(move, (f[0], f[1], m[2]) if axis == "vertical" else (m[0], m[1], f[2]))
 
@@ -411,10 +458,13 @@ class Document:
             if corner:
                 doc._anchor(e.a, corner)
                 doc._anchor(e.b, corner)
-            else:  # not a triangle, so not a brace: the nearer of post and beam, to be straightened
-                v = _unit(_sub(doc.position(e.b), doc.position(e.a)))
-                t = "post" if abs(v[2]) > math.sqrt(0.5) else "beam"
-                doc.edges[doc.edges.index(e)] = replace(e, type=t, name=doc._name(PREFIX[t], {g.name for g in doc.edges if g.id != e.id}))
+            else:  # not a triangle, so not a brace: nearly plumb or level is a post or beam to straighten, else a rafter
+                v = _sub(doc.position(e.b), doc.position(e.a))
+                off_plumb = math.degrees(math.atan2(math.hypot(v[0], v[1]), abs(v[2])))
+                limit = max_lean(_len(v))
+                t = "post" if off_plumb <= limit else "beam" if 90 - off_plumb <= limit else "rafter"
+                doc.edges[doc.edges.index(e)] = replace(e, type=t, lock="run" if t == "rafter" else e.lock,
+                                                        name=doc._name(PREFIX[t], {g.name for g in doc.edges if g.id != e.id}))
         doc.joints = [JointRef(j["kind"], tuple(j["members"]), j["params"]) for j in d["joints"]]
         return doc
 

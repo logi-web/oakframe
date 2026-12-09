@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { addEdge, changeEdge, deleteEdge, fetchScene, moveNode, setBrace, straighten, type Lock, type Member, type Node, type Vec3, type Scene } from "./api/scene";
+import { addEdge, changeEdge, deleteEdge, fetchScene, moveNode, setBrace, setPitch, straighten, type Lock, type PitchLock, type Member, type Node, type Vec3, type Scene } from "./api/scene";
 import { Editor, type Tool } from "./modes/frame/editor";
 import { View } from "./scene/view";
 
@@ -105,24 +105,23 @@ function fillPanel(m: Member | undefined) {
     numberBox(len, m.length, "length, mm c–c", (v) => attempt(() => changeEdge(m.id, { length: v })));
     len.append(" mm c–c");
   }
-  if (m.brace) {
-    const b = m.brace;
-    const fields: [Lock, string, number, string][] = [
-      ["drop", "drop", b.drop, "mm down the post from the corner"],
-      ["run", "run", b.run, "mm along the beam from the corner"],
-      ["angle", "angle", b.angle, "° from the beam"],
-    ];
-    for (const [key, text, value, unit] of fields) {
+  // a set-out: three boxes, one padlock; typing one moves the third
+  const setout = <K extends string>(lock: K, fields: [K, number, string][], set: (c: Record<string, number | K>) => Promise<Scene>) => {
+    for (const [key, value, unit] of fields) {
       const r = row();
-      r.append(Object.assign(document.createElement("span"), { textContent: text, className: "key" }));
-      numberBox(r, value, `${text}, ${unit}`, (v) => attempt(() => setBrace(m.id, { [key]: v })));
-      const lock = el(r, b.lock === key ? "🔒" : "🔓", () => attempt(() => setBrace(m.id, { lock: key })),
-        `Hold the ${text} when another value is typed`);
-      lock.className = "lock";
-      lock.setAttribute("aria-pressed", String(b.lock === key));
-      lock.setAttribute("aria-label", `lock ${text}`);
+      r.append(Object.assign(document.createElement("span"), { textContent: key, className: "key" }));
+      numberBox(r, value, `${key}, ${unit}`, (v) => attempt(() => set({ [key]: v })));
+      const b = el(r, lock === key ? "🔒" : "🔓", () => attempt(() => set({ lock: key })), `Hold the ${key} when another value is typed`);
+      b.className = "lock";
+      b.setAttribute("aria-pressed", String(lock === key));
+      b.setAttribute("aria-label", `lock ${key}`);
     }
-  }
+  };
+  if (m.brace) setout<Lock>(m.brace.lock, [["drop", m.brace.drop, "mm down the post from the corner"],
+    ["run", m.brace.run, "mm along the beam from the corner"], ["angle", m.brace.angle, "° from the beam"]], (c) => setBrace(m.id, c));
+  if (m.pitch) setout<PitchLock>(m.pitch.lock, [["pitch", m.pitch.pitch, "° from level"],
+    ["run", m.pitch.run, "mm in plan"], ["rise", m.pitch.rise, "mm up"]], (c) => setPitch(m.id, c));
+
   if (focused) panel.querySelector<HTMLInputElement>(`input[aria-label="${focused}"]`)?.focus();
   el(row(), "Delete", () => { editor.select(null); attempt(() => deleteEdge(m.id)); }, "Delete this timber (or press Delete)");
 }
@@ -145,6 +144,8 @@ function fillMeasure(a: Node | null, b: Node | null) {
   });
   r.append(" mm c–c");
   row(`across ${Math.round(d[0])} · along ${Math.round(d[1])} · up ${Math.round(d[2])}`).className = "note";
+  const deg = (r: number) => Math.round(r * 1800 / Math.PI) / 10;
+  row(`pitch ${deg(Math.atan2(Math.abs(d[2]), Math.hypot(d[0], d[1])))}° · bearing ${deg(Math.atan2(d[1], d[0]))}° in plan`).className = "note";
 }
 
 const editor = new Editor({

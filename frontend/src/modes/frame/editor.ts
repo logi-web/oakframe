@@ -277,6 +277,21 @@ export class Editor {
     const a = v3(m.start), b = v3(m.end);
     view.marks.add(label(`${Math.round(m.length)}`, a.clone().lerp(b, 0.5), "#1d3f8f", 13));
     if (this.facing(a, b)) view.marks.add(points([a, b], INK, 14), points([a, b], 0xffffff, 8));
+    if (m.pitch) {  // the pitch triangle: run along the level from the lower end, rise up to the higher
+      const [lo, hi] = a.z <= b.z ? [a, b] : [b, a];
+      const foot = new THREE.Vector3(hi.x, hi.y, lo.z);
+      for (const [p, q, text, centre] of [[lo, foot, `run ${round(m.pitch.run)}`, [0.5, 1.4]], [foot, hi, `rise ${round(m.pitch.rise)}`, [-0.1, 0.5]]] as const) {
+        view.marks.add(withOrder(new THREE.Line(new THREE.BufferGeometry().setFromPoints([p, q]),
+          new THREE.LineBasicMaterial({ color: 0x9a3412, depthTest: false, transparent: true }))));
+        const tag = label(text, p.clone().lerp(q, 0.5), DIM, 13);
+        tag.center.set(centre[0], centre[1]);
+        view.marks.add(tag);
+      }
+      const tag = label(`${round(m.pitch.pitch)}°`, lo, DIM, 13);
+      tag.center.set(-0.3, 1.3);
+      view.marks.add(tag);
+      return;
+    }
     const so = m.brace && this.setout(m);
     if (!so) return;
     // label anchors (sprite centre): drop left of the post, run above the beam, angle under the beam beside the run node,

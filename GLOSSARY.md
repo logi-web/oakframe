@@ -38,6 +38,7 @@ Status: **V** = verified against the installed source or the spec PDF (citation 
 | Node (N1, N2, …): a point where centrelines meet or end | — | — | `Node` (free point, or `on` a timber at a `distance` from an `origin` end node) | Our concept (C83). |
 | Edge: a timber's centreline between two nodes; type post / beam / brace | `Part` once resolved | `Beam.from_centerline` | `Edge` (document) → `Member` (resolved) → `Beam` | Names P#, B#, Br# follow the type. |
 | Brace set-out: drop, run, angle from the corner | — | — | `Document.brace` / `set_brace`, `lock` | Our concept (C84). |
+| Rafter: a sloping timber that is not a corner-triangle brace | `Part` | `Beam` | `Edge` type `rafter`, `Document.pitch` / `set_pitch` | Our concept (C87). Pitch from level, run in plan, rise up. |
 
 ## Joints and processings
 
