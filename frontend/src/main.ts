@@ -168,6 +168,12 @@ const toolButtons = [
   el(tools, "Draw timber", () => setTool("draw", toolButtons[1]), "In a flat view (Front, Top, …): click the start, then the end; nodes and timbers snap"),
   el(tools, "Measure", () => setTool("measure", toolButtons[2]), "Click two nodes: see the distance, type one to move the second node"),
 ];
+// pictorial: a pencil drawing a centreline from one node to the next
+toolButtons[1].innerHTML = `<svg width="22" height="22" viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.2">`
+  + `<line x1="2.5" y1="17.5" x2="11" y2="9" stroke-dasharray="2 1.5"/><rect x="1" y="16" width="3" height="3" fill="currentColor"/>`
+  + `<path d="M11 9 L16.5 3.5 L18.5 5.5 L13 11 Z" fill="#e8c27a"/><path d="M11 9 L10 12 L13 11" fill="currentColor"/></svg>`;
+toolButtons[1].ariaLabel = "Draw timber";
+toolButtons[1].classList.add("icon");
 press(toolButtons, toolButtons[0]);
 
 // The six standard drawing views, as in a CAD orientation panel: each is a plane, seen square on, with its x and y
@@ -206,7 +212,11 @@ fetchScene().then((s) => {
   show(s);
   for (const [name, xaxis, yaxis, face] of STANDARD)
     viewButton(name, () => view.elevation({ name, origin: [0, 0, 0], xaxis, yaxis }), cubeIcon(face));
-  const iso = viewButton("3D", () => view.perspective());
+  // pictorial: the same cube with its three seen faces shaded, light on top, darker to the side
+  const pictorial = `<svg width="22" height="22" viewBox="0 0 20 20" aria-hidden="true" stroke="currentColor" stroke-width="1">`
+    + `<polygon points="${FACES.front}" fill="#4a90d9" fill-opacity="0.75"/><polygon points="${FACES.top}" fill="#4a90d9" fill-opacity="0.35"/>`
+    + `<polygon points="${FACES.right}" fill="#2f6aa8" fill-opacity="0.9"/></svg>`;
+  const iso = viewButton("3D", () => view.perspective(), pictorial);
   iso.title = "3D view: drag to turn, wheel to zoom";
   iso.click();
   const rs = el(nav, "Reference sides", () => {

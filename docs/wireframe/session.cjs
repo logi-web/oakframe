@@ -13,7 +13,7 @@ const { chromium } = require('playwright');
   const click = async (xyz) => { const [x, y] = await at(xyz); await p.mouse.move(x, y, { steps: 3 }); await p.mouse.click(x, y); await p.waitForTimeout(250); };
   const settle = () => p.waitForResponse(r => r.url().includes('/api/') && r.request().method() !== 'GET').then(() => p.waitForTimeout(400));
   const shot = async (n) => { await p.waitForTimeout(300); await p.screenshot({ path: `${out}/${n}.png` }); console.log(n, '|', await p.textContent('#status'), '|', (await p.textContent('#panel')).replace(/\s+/g, ' ')); };
-  const button = (t) => p.click(`button:text-is("${t}"), button[aria-label="${t} view"]`);
+  const button = (t) => p.click(`button:text-is("${t}"), button[aria-label="${t} view"], button[aria-label="${t}"]`);
   const type = async (name, v) => { const r = settle(); await p.fill(`#panel input[aria-label^="${name}"]`, String(v)); await p.press(`#panel input[aria-label^="${name}"]`, 'Enter'); await r; };
 
   await shot('0_views_toolbar');
