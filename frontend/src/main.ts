@@ -218,12 +218,14 @@ fetchScene().then((s) => {
   show(s);
   for (const [name, xaxis, yaxis, face] of STANDARD)
     viewButton(name, () => view.elevation({ name, origin: [0, 0, 0], xaxis, yaxis }), cubeIcon(face));
-  // pictorial: the same cube with its three seen faces shaded, light on top, darker to the side
+  // pictorial: a small shaded cube with an orbit arrow round it, so it reads as "turn the view", not another face
   const pictorial = `<svg width="22" height="22" viewBox="0 0 20 20" aria-hidden="true" stroke="currentColor" stroke-width="1">`
-    + `<polygon points="${FACES.front}" fill="#4a90d9" fill-opacity="0.75"/><polygon points="${FACES.top}" fill="#4a90d9" fill-opacity="0.35"/>`
-    + `<polygon points="${FACES.right}" fill="#2f6aa8" fill-opacity="0.9"/></svg>`;
+    + `<g transform="translate(3.3 1.5) scale(0.67)"><polygon points="${FACES.front}" fill="#4a90d9" fill-opacity="0.75"/>`
+    + `<polygon points="${FACES.top}" fill="#4a90d9" fill-opacity="0.35"/><polygon points="${FACES.right}" fill="#2f6aa8" fill-opacity="0.9"/></g>`
+    + `<path d="M2 13 A8 3.6 0 0 0 18 13" fill="none" stroke-width="1.4"/><path d="M15.6 13.4 L18 13 L18.6 10.7" fill="none" stroke-width="1.4" stroke-linejoin="round"/></svg>`;
   const iso = viewButton("3D", () => view.perspective(), pictorial);
   iso.title = "3D view: drag to turn, wheel to zoom";
+  iso.style.marginLeft = "12px";
   iso.click();
   const rs = el(nav, "Reference sides", () => {
     const on = rs.getAttribute("aria-pressed") !== "true";
