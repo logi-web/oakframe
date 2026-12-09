@@ -386,3 +386,63 @@ def test_phase_4_braces_are_migrated_onto_their_corner():
     b = doc.brace("m4")
     assert b and b["drop"] == pytest.approx(600) and b["run"] == pytest.approx(600)
     doc.validate()
+
+
+def leaning(tmp_path):
+    """A phase 4 frame with P1 drawn 40 mm off plumb: it opens, red, and stays editable."""
+    import json
+    path = tmp_path / "frame.json"
+    path.write_text(json.dumps({"schema": 1, "next_id": 4, "frames": [], "joints": [], "members": [
+        {"id": "m1", "name": "P1", "start": [40, 0, 0], "end": [0, 0, 2500], "width": 200, "height": 200},
+        {"id": "m2", "name": "B1", "start": [0, 0, 2500], "end": [3000, 0, 2500], "width": 200, "height": 200},
+        {"id": "m3", "name": "B2", "start": [0, 0, 2500], "end": [0, 3000, 2530], "width": 200, "height": 200}]}))
+    return TestClient(create_app(Store(str(path), document)))
+
+
+def test_a_timber_not_quite_straight_opens_red_and_can_be_straightened(tmp_path):
+    c = leaning(tmp_path)
+    m = by_name(c.get("/api/scene").json())
+    assert m["P1"]["type"] == "post" and not m["P1"]["straight"] and m["P1"]["failures"]
+    assert m["P1"]["straighten"] == ["vertical"] and m["B1"]["straighten"] == []
+    assert m["B1"]["straight"]
+    m = by_name(c.patch(f"/api/edges/{m['B1']['id']}", json={"depth": 250}).json())   # other edits still work
+    r = c.post(f"/api/edges/{m['P1']['id']}/straighten", json={"axis": "vertical"})
+    m = by_name(r.json())
+    # the corner has three timbers, the foot one: the foot moves under the corner
+    assert m["P1"]["straight"] and m["P1"]["start"] == [0, 0, 0] and m["P1"]["end"] == [0, 0, 2500]
+    assert m["B1"]["start"] == [0, 0, 2500]
+
+
+def test_straighten_horizontal_levels_a_beam_and_refuses_a_stub(tmp_path):
+    c = leaning(tmp_path)
+    m = by_name(c.get("/api/scene").json())
+    assert not m["B2"]["straight"]
+    m = by_name(c.post(f"/api/edges/{m['B2']['id']}/straighten", json={"axis": "horizontal"}).json())
+    assert m["B2"]["straight"] and m["B2"]["start"] == [0, 0, 2500] and m["B2"]["end"] == [0, 3000, 2500]
+    # laid down, P1's foot would come up beside the corner, 40 mm away: too short to be a timber
+    assert c.post(f"/api/edges/{m['P1']['id']}/straighten", json={"axis": "horizontal"}).status_code == 422
+
+
+def test_a_straight_timber_is_never_tilted_by_an_edit(api):
+    path, c = api
+    p1 = by_name(c.get("/api/scene").json())["P1"]
+    before = path.read_text()
+    assert c.post(f"/api/edges/{p1['id']}/straighten", json={"axis": "sideways"}).status_code == 422
+    assert c.post(f"/api/edges/{p1['id']}/straighten", json={"axis": "vertical"}).status_code == 200  # already plumb
+    assert path.read_text() == before
+
+
+def test_max_lean_falls_from_20_degrees_when_short_to_5_at_2_m():
+    from oakframe.persistence.document import max_lean
+    assert [max_lean(x) for x in (100, 300, 1150, 2000, 6000)] == pytest.approx([20, 20, 12.5, 5, 5])
+
+
+def test_a_timber_further_out_than_the_limit_is_deliberate(tmp_path):
+    import json
+    path = tmp_path / "frame.json"   # a 2.5 m timber 10 degrees off plumb: past the 5 degree limit, so meant
+    path.write_text(json.dumps({"schema": 1, "next_id": 2, "frames": [], "joints": [], "members": [
+        {"id": "m1", "name": "P1", "start": [441, 0, 0], "end": [0, 0, 2500], "width": 200, "height": 200}]}))
+    c = TestClient(create_app(Store(str(path), document)))
+    p1 = by_name(c.get("/api/scene").json())["P1"]
+    assert p1["straighten"] == [] and not any("plumb" in f for f in p1["failures"])  # no button, not marked
+    assert c.post(f"/api/edges/{p1['id']}/straighten", json={"axis": "vertical"}).status_code == 422

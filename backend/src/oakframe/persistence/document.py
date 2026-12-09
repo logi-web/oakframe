@@ -19,6 +19,12 @@ LOCK = 0.01        # mm: how far a post may be off plumb, or a beam off level, e
 BRACE_RULE = "a brace slopes and closes a triangle: start and end it on two timbers that meet at a corner"
 
 
+def max_lean(length):
+    """Degrees a timber may be off plumb or level and still be straightened: 20 up to 300 mm long, falling evenly to
+    5 at 2 m, then 5. A short stick can be well out by eye; a long one only a little."""
+    return 20 - 15 * min(1.0, max(0.0, (length - 300) / 1700))
+
+
 def _sub(a, b):
     return tuple(x - y for x, y in zip(a, b))
 
@@ -75,16 +81,22 @@ class Document:
     def timbers(self):
         return [Member(e.id, e.name, self.position(e.a), self.position(e.b), e.thickness, e.depth) for e in self.edges]
 
-    def validate(self):
-        """Every timber long enough; posts plumb and beams level; every node on a timber strictly inside it."""
+    def straight(self, eid):
+        """A post plumb or a beam level, end to end, within LOCK. A brace slopes by design, so it always is."""
+        e = self.edge(eid)
+        d = _sub(self.position(e.b), self.position(e.a))
+        return {"post": math.hypot(d[0], d[1]), "beam": abs(d[2])}.get(e.type, 0.0) <= LOCK
+
+    def validate(self, before=None):
+        """Every timber long enough; every node on a timber strictly inside it; no post or beam that was straight
+        (or new) is left leaning. One that was already off, from an old file, may stay off until it is straightened."""
+        bent = {e.id for e in before.edges if not before.straight(e.id)} if before else set()
         for e in self.edges:
             d = _sub(self.position(e.b), self.position(e.a))
             if e.a == e.b or _len(d) < MIN_LENGTH:
                 raise ValueError(f"{e.name} would be shorter than {MIN_LENGTH:.0f} mm")
-            if e.type == "post" and math.hypot(d[0], d[1]) > LOCK:
-                raise ValueError(f"{e.name} is a post and posts stay plumb: make it a brace to lean it")
-            if e.type == "beam" and abs(d[2]) > LOCK:
-                raise ValueError(f"{e.name} is a beam and beams stay level: make it a brace to slope it")
+            if not self.straight(e.id) and e.id not in bent:
+                raise ValueError(f"{e.name} is a {e.type} and {e.type}s stay {'plumb' if e.type == 'post' else 'level'}")
         for n in self.nodes:
             if n.on is not None:
                 e = self.edge(n.on)
@@ -211,6 +223,38 @@ class Document:
         u = _unit(_sub(self.position(move), keep))
         self.move_node(move, tuple(k + float(length) * c for k, c in zip(keep, u)))
 
+    def straighten_options(self, eid):
+        """The axes a timber that isn't straight is close enough to straighten to: within max_lean of plumb or level."""
+        if self.straight(eid):
+            return []
+        e = self.edge(eid)
+        d = _sub(self.position(e.b), self.position(e.a))
+        length = _len(d)
+        off_plumb = math.degrees(math.atan2(math.hypot(d[0], d[1]), abs(d[2])))
+        limit = max_lean(length)
+        return [a for a, off in (("vertical", off_plumb), ("horizontal", 90 - off_plumb)) if off <= limit]
+
+    def straighten(self, eid, axis):
+        """Make a timber plumb (axis "vertical": a post) or level ("horizontal": a beam). The end more timbers meet at
+        stays; the other moves square under or beside it. An end sitting on another timber stays, so the other moves."""
+        if axis not in ("vertical", "horizontal"):
+            raise ValueError(f"straighten vertical or horizontal, not {axis!r}")
+        e = self.edge(eid)
+        if e.type == "brace":
+            raise ValueError("a brace slopes by design")
+        if self.straight(eid) and (e.type == "post") == (axis == "vertical"):
+            return
+        if axis not in self.straighten_options(eid):
+            raise ValueError(f"{e.name} is too far from {'plumb' if axis == 'vertical' else 'level'} to straighten")
+        meets = lambda nid: sum(nid in (g.a, g.b) for g in self.edges)
+        movable = [n for n in sorted((e.b, e.a), key=meets) if self.node(n).point is not None]
+        if not movable:
+            raise ValueError("both ends sit on other timbers: move those nodes instead")
+        move = movable[0]
+        f, m = self.position(e.a if move == e.b else e.b), self.position(move)
+        self.change_edge(eid, type="post" if axis == "vertical" else "beam")
+        self.move_node(move, (f[0], f[1], m[2]) if axis == "vertical" else (m[0], m[1], f[2]))
+
     def delete_edge(self, eid):
         e = self.edge(eid)
         for g in self.edges:
@@ -229,13 +273,14 @@ class Document:
         of its beams follow it up and down, and so on through the frame. A node on a timber slides along it instead."""
         n = self.node(nid)
         if n.point is not None:
+            straight = {e.id for e in self.edges if self.straight(e.id)}  # a timber already off doesn't drag others
             self.nodes[self.nodes.index(n)] = replace(n, point=tuple(float(c) for c in point))
             queue, moved = [nid], {nid}
             while queue:
                 cur = queue.pop()
                 p = self.position(cur)
                 for e in self.edges:
-                    if e.type not in ("post", "beam") or cur not in (e.a, e.b):
+                    if e.type not in ("post", "beam") or e.id not in straight or cur not in (e.a, e.b):
                         continue
                     far = self.node(e.b if cur == e.a else e.a)
                     if far.id in moved or far.point is None:  # an end on another timber can't follow: validate decides
@@ -366,6 +411,10 @@ class Document:
             if corner:
                 doc._anchor(e.a, corner)
                 doc._anchor(e.b, corner)
+            else:  # not a triangle, so not a brace: the nearer of post and beam, to be straightened
+                v = _unit(_sub(doc.position(e.b), doc.position(e.a)))
+                t = "post" if abs(v[2]) > math.sqrt(0.5) else "beam"
+                doc.edges[doc.edges.index(e)] = replace(e, type=t, name=doc._name(PREFIX[t], {g.name for g in doc.edges if g.id != e.id}))
         doc.joints = [JointRef(j["kind"], tuple(j["members"]), j["params"]) for j in d["joints"]]
         return doc
 

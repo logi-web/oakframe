@@ -53,6 +53,10 @@ class EdgePatch(BaseModel):
     length: Optional[Annotated[float, Field(allow_inf_nan=False, gt=0, le=20_000)]] = None
 
 
+class StraightenIn(BaseModel):
+    axis: Literal["vertical", "horizontal"]
+
+
 class BracePatch(BaseModel):
     drop: Optional[Annotated[float, Field(allow_inf_nan=False, gt=0, le=20_000)]] = None
     run: Optional[Annotated[float, Field(allow_inf_nan=False, gt=0, le=20_000)]] = None
@@ -81,11 +85,15 @@ def scene(doc):
     members = []
     for e, m in zip(doc.edges, doc.timbers()):
         mesh = member_mesh(beams[m.id])
-        mesh["failures"] = failures.get(m.id, []) + mesh["failures"]
+        straight = doc.straight(m.id)
+        options = doc.straighten_options(m.id)
+        bent = ["not quite plumb or level: straighten it"] if options else []  # further out than max_lean is deliberate
+        mesh["failures"] = bent + failures.get(m.id, []) + mesh["failures"]
         members.append({"id": e.id, "name": e.name, "type": e.type, "a": e.a, "b": e.b, "start": m.start, "end": m.end,
                         "depth": e.depth, "thickness": e.thickness,
                         "length": sum((q - p) ** 2 for p, q in zip(m.start, m.end)) ** 0.5,
                         "cut_length": beams[m.id].blank_length,  # end of joint to end of joint: BTLx Part Length
+                        "straight": straight, "straighten": options,
                         "brace": doc.brace(e.id), **mesh, "overlay": overlays.get(m.id)})
     nodes = [{"id": n.id, "name": n.name, "point": doc.position(n.id), "on": n.on, "origin": n.origin} for n in doc.nodes]
     return {"members": members, "nodes": nodes, "frames": [asdict(f) for f in doc.frames], "export_error": export_error}
@@ -116,7 +124,7 @@ class Store:
             doc = copy.deepcopy(self.doc)
             try:
                 change(doc)
-                doc.validate()
+                doc.validate(self.doc)
             except KeyError as e:
                 raise HTTPException(404, f"no node or timber {e.args[0]}")
             except ValueError as e:
@@ -146,6 +154,10 @@ def create_app(store):
     @app.patch("/api/edges/{edge_id}")
     def change_edge(edge_id: str, p: EdgePatch):
         return store.edit(lambda d: d.change_edge(edge_id, **p.model_dump(exclude_none=True)))
+
+    @app.post("/api/edges/{edge_id}/straighten")
+    def straighten(edge_id: str, p: StraightenIn):
+        return store.edit(lambda d: d.straighten(edge_id, p.axis))
 
     @app.patch("/api/edges/{edge_id}/brace")
     def set_brace(edge_id: str, p: BracePatch):

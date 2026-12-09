@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { addEdge, changeEdge, deleteEdge, fetchScene, moveNode, setBrace, type Lock, type Member, type Node, type Vec3, type Scene } from "./api/scene";
+import { addEdge, changeEdge, deleteEdge, fetchScene, moveNode, setBrace, straighten, type Lock, type Member, type Node, type Vec3, type Scene } from "./api/scene";
 import { Editor, type Tool } from "./modes/frame/editor";
 import { View } from "./scene/view";
 
@@ -84,6 +84,11 @@ function fillPanel(m: Member | undefined) {
   const h = document.createElement("h2");
   h.textContent = `${m.name} · ${m.type} · oak`; // the type follows the shape: plumb post, level beam, triangle brace
   panel.appendChild(h);
+  if (m.straighten.length) {
+    const s = row();
+    for (const axis of m.straighten)
+      el(s, `Straighten ${axis}`, () => attempt(() => straighten(m.id, axis)), "The end fewer timbers meet at moves");
+  }
   const size = row();
   numberBox(size, m.depth, "depth, mm", (v) => attempt(() => changeEdge(m.id, { depth: v })));
   size.append(" × ");

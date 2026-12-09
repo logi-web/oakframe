@@ -15,6 +15,8 @@ Design: `docs/superpowers/specs/2026-12-08-wireframe-design.md`. Evidence: `evid
 | 6c | Measure tool: N2 to N1 measures 2500 | |
 | 6d | Distance typed 2700: N1 rises, the plates stay level and rise with it, the brace keeps its drop | B1 and B2 at z 2700 |
 | 7 | Top view: a tie drawn from N3 to N4. The first click on N3 put the drawing plane at the plates' height, and the tie joined the existing nodes | N3, N4 not duplicated |
+| 9 | An old frame with P1 40 mm off plumb: P1 red, with a Straighten vertical button | |
+| 10 | Straightened: the foot moved under the corner (3 timbers meet there, 1 at the foot); P1 plumb, 2500 long, not red | |
 | 8 | 3D view: wireframe nodes over the timbers | |
 
 Backend: 182 tests pass, including the golden-file equality of the Model B document and of a migrated schema 1 file.
